@@ -1,9 +1,0 @@
-dataset,comparison,runs,first model better in,Wilcoxon p
-A,XGBoost vs Random Forest,25,19,0.0012963414192199707
-A,XGBoost vs LSTM,17,17,1.52587890625e-05
-A,XGBoost vs LSTM + Attention,17,17,1.52587890625e-05
-A,LSTM + Attention vs LSTM,17,8,0.963226318359375
-B,XGBoost vs Random Forest,25,25,5.960464477539063e-08
-B,XGBoost vs LSTM,17,16,3.0517578125e-05
-B,XGBoost vs LSTM + Attention,17,17,1.52587890625e-05
-B,LSTM + Attention vs LSTM,17,5,0.4037628173828125

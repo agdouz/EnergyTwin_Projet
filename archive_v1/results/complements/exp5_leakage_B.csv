@@ -1,7 +1,0 @@
-dataset,variant,seed,val_MAE,test_MAE
-B,v2: causal imputation (used),42,0.34062950723873237,0.2945804098393588
-B,v2: causal imputation (used),7,0.34013656031180517,0.29612800933094446
-B,v2: causal imputation (used),123,0.34110340157058683,0.29661753870724455
-B,v1: linear interpolation of short gaps,42,0.3418730560637637,0.29404176478665567
-B,v1: linear interpolation of short gaps,7,0.34194640601227966,0.2964131960746651
-B,v1: linear interpolation of short gaps,123,0.3410345209179443,0.29581664130498253

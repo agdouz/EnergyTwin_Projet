@@ -32,8 +32,7 @@ EnergyTwin_Projet/
 ├── inference_service/               # Companion FastAPI inference prototype + load test
 ├── gateway/                         # Companion Spring Boot API gateway (Maven / Java 8)
 ├── models/                          # Saved reference artifacts loaded by inference_service/
-├── data/                            # Local UCI datasets (gitignored; download links below)
-└── archive_v1/                      # Pre-revision baseline notebooks, scripts, results, and v1 paper
+└── data/                            # Local UCI datasets (gitignored; download links below)
 ```
 
 ---
