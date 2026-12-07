@@ -1,0 +1,36 @@
+# Python environments & bytecode caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+
+# Raw public datasets & large binary caches (>100 MB GitHub limit)
+data/
+
+# Auto-generated inference load-test payloads
+inference_service/sample_requests_*.json
+
+# LaTeX build intermediates & duplicate build PDF
+*.aux
+*.log
+*.bbl
+*.blg
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+article_build/main_v2.pdf
+
+# Keep audited verification pass log tracked
+!verification/verification_pass.log
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+__MACOSX/
+.vscode/
+.idea/
+

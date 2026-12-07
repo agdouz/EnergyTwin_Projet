@@ -1,0 +1,87 @@
+{
+  "dataset": "Appliances (10 min)",
+  "unit": "Wh",
+  "step_minutes": 10,
+  "horizon_steps": 1,
+  "features": [
+    "lights",
+    "T1",
+    "RH_1",
+    "T2",
+    "RH_2",
+    "T3",
+    "RH_3",
+    "T4",
+    "RH_4",
+    "T5",
+    "RH_5",
+    "T6",
+    "RH_6",
+    "T7",
+    "RH_7",
+    "T8",
+    "RH_8",
+    "T9",
+    "RH_9",
+    "T_out",
+    "Press_mm_hg",
+    "RH_out",
+    "Windspeed",
+    "Visibility",
+    "Tdewpoint",
+    "hour_sin",
+    "hour_cos",
+    "dow_sin",
+    "dow_cos",
+    "y_log"
+  ],
+  "target_log1p_mean": 4.306049086468892,
+  "target_log1p_std": 0.6811489431776481,
+  "alert_threshold": 290.0,
+  "models": {
+    "Ridge": {
+      "file": "models/A_ridge.joblib",
+      "W": 36,
+      "params": {
+        "alpha": 10.0
+      },
+      "val_MAE": 24.655405944940036
+    },
+    "Random Forest": {
+      "file": "models/A_random_forest.joblib",
+      "W": 288,
+      "params": {
+        "max_depth": 12,
+        "max_features": 0.66
+      },
+      "val_MAE": 23.489159997445928
+    },
+    "XGBoost": {
+      "file": "models/A_xgboost.json",
+      "W": 144,
+      "params": {
+        "max_depth": 4,
+        "learning_rate": 0.03
+      },
+      "val_MAE": 23.655861374197837
+    },
+    "LSTM": {
+      "file": "models/A_lstm.keras",
+      "W": 72,
+      "params": {
+        "units": 64,
+        "lr": 0.003
+      },
+      "val_MAE": 23.9401181379576
+    },
+    "LSTM + Attention": {
+      "file": "models/A_lstm_attention.keras",
+      "W": 72,
+      "params": {
+        "units": 64,
+        "lr": 0.003
+      },
+      "val_MAE": 24.731146536187207
+    }
+  }
+}

@@ -1,0 +1,344 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{balance}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\hyphenation{EnergyTwin pre-diction fore-casting micro-services residential conformal}
+
+\begin{document}
+
+\title{Risk-Conditioned Asymmetric Conformal Prediction for Uncertainty Quantification in Extreme Residential Energy Demand\thanks{``EnergyTwin Smart'' is the name of the course project. No digital twin is built or validated in this article.}}
+
+\author{\IEEEauthorblockN{1\textsuperscript{st} Hossam Nazih}
+\IEEEauthorblockA{\textit{5IIR} \\
+\textit{\'Ecole Marocaine des Sciences de l'Ing\'enieur (EMSI)}\\
+Marrakech, Morocco}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Mouad Agdouz}
+\IEEEauthorblockA{\textit{5IIR} \\
+\textit{\'Ecole Marocaine des Sciences de l'Ing\'enieur (EMSI)}\\
+Marrakech, Morocco}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Zahira Bennaqt}
+\IEEEauthorblockA{\textit{5IIR} \\
+\textit{\'Ecole Marocaine des Sciences de l'Ing\'enieur (EMSI)}\\
+Marrakech, Morocco}
+}
+
+\maketitle
+
+\begin{abstract}
+\emph{Problem:} Nominal 90\% conformal prediction intervals in residential load forecasting achieve roughly 90\% marginal coverage while severely under-covering rare peak demand ($y > q_{95}$).
+\emph{Method:} Under a unified leakage-free temporal preprocessing protocol with chronological 55/15/15/15 (\texttt{train/val/cal/test}) splits, we evaluate regularized linear, tree ensemble, and recurrent forecasters across identical windows and feature sets, analyze target transforms and an asymmetric peak-aware loss ($\mathcal{L}_{PAR}$), and propose \emph{Peak-Aware Adaptive Conformal Prediction (PA-ACP)} conditioned on predicted exceedance risk $p_t = P(y_{t+1} > q_{95} \mid X_t)$ via both discrete risk bins and continuous asymmetric kernel weighting, further testing a supporting Multi-Task GRU risk estimator.
+\emph{Results:} On Appliances (10\,min, Wh) and Household (1\,h, kW), standard conformal baselines cover only 3.3--34.8\% and 16.4--36.1\% of test peaks, respectively. PA-ACP raises peak coverage to 76.1\% (continuous rank-space asymmetric, best Winkler score 201.8, width 125.3\,Wh vs.\ 4.3\% for equal-width Split Conformal) and 84.8\% (risk groups) on Appliances, and to 54.1\% (continuous, width 1.33\,kW vs.\ 11.5\% equal-width Split Conformal) and 86.9\% (risk groups, width 1.47\,kW) on Household. Zero-retuning evaluation on three unseen virgin holdout series confirms peak coverage of 84.6--90.9\% for PA-ACP risk groups versus 39.6--61.5\% for Split Conformal. Multi-Task GRU improves risk PR-AUC on Appliances (0.470 vs.\ 0.391) but not on Household (0.123 vs.\ 0.152).
+\emph{Conclusion:} Conditioning asymmetric conformal calibration on predicted exceedance risk concentrates interval coverage onto rare extreme events without inflating ordinary-period uncertainty.
+\end{abstract}
+
+\begin{IEEEkeywords}
+residential load forecasting, conformal prediction, peak demand, asymmetric loss, multi-task learning, uncertainty quantification
+\end{IEEEkeywords}
+
+\section{Introduction}
+\input{sections/intro}
+
+\section{Related Work}
+\input{sections/related_work}
+
+\section{Data and Leakage-Free Temporal Protocol}\label{sec:protocol}
+
+\subsection{Datasets and Completed-Hour Alignment}
+We evaluate on two complementary public UCI residential series and confirm generalization on three genuinely unseen holdout series from a third UCI archive:
+\begin{itemize}
+\item \textbf{Appliances (A)}~\cite{uciA} (10\,min resolution, Jan.--May 2016, $n=19{,}729$ rows after removing 1\,h of initial lag): predicts appliance energy consumption in Wh per 10\,min. The two random noise columns (\texttt{rv1}, \texttt{rv2}) are dropped, and the six nearest-station interpolated weather covariates (\texttt{T\_out}, \texttt{Press\_mm\_hg}, \texttt{RH\_out}, \texttt{Windspeed}, \texttt{Visibility}, \texttt{Tdewpoint}) are lagged by 6 steps (1\,h) so no future interpolated meteorological reading enters at forecast origin $t$.
+\item \textbf{Household (B)}~\cite{uciB} (Dec. 2006--Nov. 2010): minute-level readings are aggregated to completed hours using right-labeled, right-closed binning so timestamp $t$ exclusively aggregates $(t-1\,\text{h}, t]$ ($n=34{,}589$ hours after dropping \texttt{Global\_intensity}). Hours with fewer than 30 valid minute readings are marked unobserved and imputed strictly past-only: missing runs of $\le 3$ hours take the last observed value (forward-fill), and longer gaps take the value from the same hour one week prior. Prefix-truncation checks at the \texttt{train}, \texttt{val}, and \texttt{cal} boundaries confirmed bit-identical imputed values. Unobserved hours are never used as evaluation labels.
+\end{itemize}
+
+\subsection{Four-Way Chronological Split and Window Alignment}
+Each series is partitioned chronologically into \textbf{55\% train / 15\% validation / 15\% calibration / 15\% test} (Table~\ref{tab:splits}), respecting forecast-origin evaluation~\cite{lim2021,cerqueira2020}. Input feature standardization and the extreme-load threshold $q_{95}^{\text{train}}$ (95th percentile of observed training targets: $350.00$\,Wh on A; $3.0645$\,kW on B) are fitted strictly on \texttt{train}. Because Appliances (A) \texttt{test} was inspected once in earlier baseline development, it serves here as a \emph{retrospective development test}, motivating final out-of-sample confirmation on three genuinely unseen holdout series (Section~\ref{sec:pa_acp_results}). With sliding-window stride $s=1$ step (10\,min on A; 1\,h on B) and horizon $h=1$, each input window $X_t = (x_{t-W+1}, \dots, x_t)$ predicts $Y_t = y_{t+1}$. Evaluated window lengths of $6\text{\,h}, 12\text{\,h}, 24\text{\,h}$ correspond to $W \in \{36, 72, 144\}$ steps on A ($F=30$ channels) and $W \in \{6, 12, 24\}$ steps on B ($F=12$ channels), with common origin alignment enforcing $j \ge W_{\max}$ ($W_{\max}=288$ on A, $48$ on B) so target timestamps are identical across all windows.
+
+\begin{table}[t]
+\centering\caption{Chronological 55/15/15/15 splits, usable window counts, train-only $q_{95}$ threshold, and peak/onset counts ($W=24$\,h aligned).}\label{tab:splits}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrrr}
+\toprule
+Data & Split & Usable $N$ & $q_{95}^{\text{train}}$ & Peaks ($y>q_{95}$) & Onsets \\
+\midrule
+A & \texttt{train} & 10,562 & 350.00\,Wh & 498 (4.72\%) & 246 \\
+A & \texttt{val}   &  2,960 & 350.00\,Wh & 116 (3.92\%) &  64 \\
+A & \texttt{cal}   &  2,959 & 350.00\,Wh &  90 (3.04\%) &  52 \\
+A & \texttt{test}  &  2,960 & 350.00\,Wh &  92 (3.11\%) &  51 \\
+\midrule
+B & \texttt{train} & 18,907 & 3.0645\,kW & 938 (4.96\%) & 572 \\
+B & \texttt{val}   &  5,118 & 3.0645\,kW &  76 (1.48\%) &  60 \\
+B & \texttt{cal}   &  5,102 & 3.0645\,kW & 185 (3.63\%) & 127 \\
+B & \texttt{test}  &  4,981 & 3.0645\,kW &  61 (1.22\%) &  48 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Unified Feature Views, Metrics, and Statistical Tests}
+To compare tabular machine learning and recurrent neural networks under identical historical information, a shared window generator constructs three feature sets: \textbf{Set~A} (past target only, $F_{\text{in}}=1$), \textbf{Set~B} (raw multivariate window: $N \times (WF)$ for tabular/MLP, $N \times W \times F$ for LSTM/GRU), and \textbf{Set~C} (Set~B augmented with 8 causal target-window summary statistics: mean, std, min, max, span, mean absolute step difference, last delta, and 90th quantile, fed identically to tabular models and via a parallel 16-unit dense branch into LSTM/GRU). We explicitly distinguish a peak exceedance $z_{t+1} = \mathbf{1}(y_{t+1} > q_{95}^{\text{train}})$ from a peak-episode onset $o_{t+1} = \mathbf{1}(y_t \le q_{95}^{\text{train}},\, y_{t+1} > q_{95}^{\text{train}})$. Non-peak MAE ($y \le q_{95}^{\text{train}}$, covering all ordinary and low-load observations) and peak MAE ($y > q_{95}^{\text{train}}$) are audited from single timestamped prediction files against the identity:
+\begin{equation}
+\mathrm{MAE}_{\mathrm{all}} = \frac{N_n\,\mathrm{MAE}_n + N_p\,\mathrm{MAE}_p}{N_n + N_p}.
+\end{equation}
+Pairwise accuracy comparisons use Diebold--Mariano tests~\cite{diebold1995} with Newey--West variance and the small-sample correction of Harvey \emph{et al.}~\cite{harvey1997}; confidence intervals use a moving-block bootstrap (1-day blocks) for overall metrics and standard bootstrap over peak indicators. Prediction intervals at $1-\alpha = 0.90$ are evaluated by overall, peak, onset, and non-peak coverage, mean width, upper-bound violation rate, and the Winkler interval score~\cite{gneiting2007}.
+
+\section{Methodology: $\mathcal{L}_{PAR}$, PA-ACP, and Multi-Task Risk}\label{sec:method}
+
+\subsection{Peak-Aware Asymmetric Regression Loss ($\mathcal{L}_{PAR}$)}
+On standardized targets ($y_i$), let $e_i = y_i - \hat{y}_i$ and $b_i = \mathbf{1}(y_i > q_{95}^{\text{train}})$. To penalize peak under-prediction without destabilizing ordinary periods, we formulate:
+\begin{equation}
+\mathcal{L}_{PAR} = \frac{1}{N}\sum_{i=1}^{N}(1 + a\,b_i)\,\rho_\delta(e_i) + \frac{b}{N}\sum_{i=1}^{N} b_i \max(0, e_i)^2,
+\end{equation}
+where $\rho_\delta$ is the Huber loss (exact Huber in Keras for GRU~\cite{cho2014}; smooth pseudo-Huber $\delta^2(\sqrt{1+(e/\delta)^2}-1)$ for XGBoost~\cite{chen2016} second-order boosting). Hyperparameters $(a, b, \delta)$ are selected on \texttt{val} ($a\in\{2,4\}$, $b\in\{1,3\}$, $\delta\in\{0.5,1.0\}$).
+
+\subsection{Peak-Aware Adaptive Conformal Prediction (PA-ACP)}
+Given a reference point forecaster $\hat{y}_t$ (XGBoost) and an independent P95 risk classifier $p_t = P(y_{t+1} > q_{95}^{\text{train}} \mid X_t)$ (XGBoost selected on \texttt{val} PR-AUC across Sets A/C and unweighted/weighted classes, then probability-calibrated inside \texttt{val} via Platt scaling or isotonic regression), we store signed conformity residuals on the untouched \texttt{cal} split:
+\begin{equation}
+s_i^+ = y_i - \hat{y}_i, \qquad s_i^- = \hat{y}_i - y_i, \qquad i \in \mathcal{I}_{\text{cal}}.
+\end{equation}
+We evaluate two deployable realizations targeting nominal coverage $1-\alpha = 0.90$ (with intervals clipped at zero):
+\begin{enumerate}
+\item \textbf{PA-ACP (Risk Groups):} partitions \texttt{cal} into $K\in\{2,3\}$ empirical risk-quantile bins (minimum group size 30 with global fallback), applying asymmetric upper miscoverage $\alpha_{\text{hi}}^+$ in the highest-risk bin ($\alpha^- = \alpha - \alpha_{\text{hi}}^+$).
+\item \textbf{PA-ACP (Continuous Asymmetric):} weights calibration residuals by risk proximity in raw probability space ($k_i = p_i$) or empirical-CDF rank space ($k_i = \hat{F}_{\text{cal}}(p_i)$), with optional recency decay:
+\begin{equation}
+w_i(t) = \exp\!\left(-\frac{(k_i - k_t)^2}{2\sigma^2} - \eta\,\frac{N_{\text{cal}}-1-i}{N_{\text{cal}}}\right).
+\end{equation}
+The upper miscoverage budget tightens smoothly as risk rises from median to 95th-percentile calibration risk, $r_t = \mathrm{clip}\!\left((p_t - p_{50})/(p_{95}-p_{50}), 0, 1\right)$:
+\begin{equation}
+\alpha^+(p_t) = \frac{\alpha}{2} - \left(\frac{\alpha}{2} - \alpha_{\min}^+\right) r_t, \qquad \alpha^-(p_t) = \alpha - \alpha^+(p_t),
+\end{equation}
+and the interval is $I_{t+1} = [\max(0, \hat{y}_{t+1} - Q_t^-),\, \hat{y}_{t+1} + Q_t^+]$, where $Q_t^+, Q_t^-$ are weighted empirical quantiles of $s_i^+, s_i^-$ with finite-sample adjustment $(\mathrm{ESS}+1)/\mathrm{ESS}$. Whenever effective sample size $\mathrm{ESS}(t) = (\sum_i w_i)^2 / \sum_i w_i^2 < 30$, PA-ACP falls back to global unweighted quantiles.
+\end{enumerate}
+We target the empirical calibration objective of minimizing mean interval width subject to high overall and peak-regime coverage:
+\begin{equation}
+\min_{\phi}\; \mathbb{E}[U_t - L_t] \quad \text{s.t.} \quad C_{\text{all}} \ge 0.90,\;\; C_{\text{peak}} \ge 0.90.
+\end{equation}
+This formulation is an operational design objective rather than a formal guarantee: when both constraints cannot be satisfied simultaneously under finite calibration data and shift, we report the full coverage--width trade-off across all ablations. \emph{Empirical conformal caveat:} heuristic kernel weights and temporal dependence break exchangeability, so continuous PA-ACP does not carry an automatic distribution-free finite-sample guarantee; it is formulated as a conformal-inspired empirical calibration whose parameters are tuned on a 50/50 chronological split of \texttt{val} ($\texttt{val}_{\text{cal}}\to\texttt{val}_{\text{eval}}$) and frozen prior to untouched \texttt{cal}$\to$\texttt{test} evaluation.
+
+\subsection{Supporting Multi-Task GRU Risk Estimator}
+To test whether joint representation learning improves $p_t$, we share a GRU encoder (\texttt{units}=64, \texttt{Dropout}(0.2), \texttt{Dense}(32)) across a Huber regression head ($\delta=1.0$) and a weighted binary cross-entropy peak head ($\mathrm{pos\_weight} = \min(10, (1-r)/r)$), normalized by baseline train-loss scales: $\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{forecast}} + \lambda \mathcal{L}_{\text{peak}}$, with $\lambda\in\{0.25, 0.5, 1.0, 2.0\}$ and probability recalibration selected inside \texttt{val}.
+
+\section{Controlled Forecasting and Loss Results}\label{sec:forecast_results}
+
+\subsection{Controlled ML/DL Comparison}
+We separate the strictly controlled fixed-$(W,\text{Set})$ benchmark from each family's validation-selected best configuration (selected within a comparable 2--3 candidate validation grid per family before 3-seed testing). Under strictly controlled 12\,h inputs with identical historical information, on Appliances (Set~A) LightGBM ($23.84$\,Wh), XGBoost ($23.93$\,Wh), LSTM ($24.19$\,Wh), and GRU ($24.28$\,Wh) closely track one another ahead of DLinear ($24.95$\,Wh), Ridge ($24.98$\,Wh), MLP ($25.18$\,Wh), and RF ($25.25$\,Wh); on Household (12\,h, Set~C), LightGBM ($0.3056$\,kW) and XGBoost ($0.3062$\,kW) lead GRU ($0.3151$\,kW), RF ($0.3228$\,kW), LSTM ($0.3244$\,kW), MLP ($0.3325$\,kW), and Ridge ($0.3527$\,kW). Restricting A to past consumption (\textbf{Set~A}) avoids winter-to-May temperature drift (where Set~C degrades 24\,h XGBoost to $40.51$\,Wh).
+
+Table~\ref{tab:fair_bench} reports 3-seed test MAE, 95\% moving-block bootstrap CIs, gain over persistence, peak MAE, mean training time, and Diebold--Mariano $p$-values against persistence~\cite{diebold1995,harvey1997} for the validation-selected best configuration per model alongside persistence, Seasonal Daily ($t-1\text{d}$), and Seasonal Weekly ($t-7\text{d}$) baselines. On A, XGBoost ($23.99$\,Wh, $1.33$\,s), LightGBM ($24.02$\,Wh, $0.28$\,s), LSTM ($24.13$\,Wh, $103.2$\,s), and GRU ($24.14$\,Wh, $145.5$\,s, best peak MAE $246.92$\,Wh) tie within $0.15$\,Wh ($p=0.38$--$0.72$ vs.\ XGBoost). On B, LightGBM ($0.3049$\,kW, $1.58$\,s) and XGBoost ($0.3051$\,kW, $4.18$\,s, best peak MAE $1.376$\,kW) outperform GRU ($0.3138$\,kW, $55.8$\,s, $p=0.0019$) and LSTM ($0.3199$\,kW, $32.2$\,s, $p=1.34\times 10^{-6}$). All learned models strongly beat daily/weekly seasonal baselines ($p<0.05$).
+
+\begin{table*}[t]
+\centering\caption{Baselines and three-seed validation-selected ML/DL test MAE [95\% block-bootstrap CI], gain over persistence, peak MAE, mean training time, and Diebold--Mariano $p$-values (exact comparison per family under comparable tuning budgets).}\label{tab:fair_bench}
+\scriptsize\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+Data & Model (Win, Set) & MAE [95\% CI] & Gain vs Pers. & Non-Pk MAE & Peak MAE & Train Time (s) & $p_{\text{DM}}$ vs Pers. \\
+\midrule
+A & Persistence ($t$) & 26.75 & -- & 20.47 & 222.39 & -- & -- \\
+A & Seasonal Daily ($t-1\text{d}$) & 52.51 & $-96.31\%$ & 43.19 & 343.04 & -- & -- \\
+A & Seasonal Weekly ($t-7\text{d}$) & 52.79 & $-97.36\%$ & 42.85 & 362.61 & -- & -- \\
+A & DLinear (12\,h, A) & 24.95 [19.93, 29.16] & +6.73\% & 17.64 & 252.76 & 3.10 & $1.9\times 10^{-5}$ \\
+A & Ridge (12\,h, A) & 24.98 [19.97, 29.25] & +6.60\% & 17.65 & 253.65 & 0.01 & $3.2\times 10^{-5}$ \\
+A & RF (12\,h, A) & 25.36 [19.40, 30.51] & +5.18\% & \textbf{15.90} & 320.35 & 0.72 & $4.6\times 10^{-2}$ \\
+A & XGBoost (12\,h, A) & \textbf{23.99} [19.02, 27.97] & \textbf{+10.31\%} & 16.36 & 261.90 & 1.33 & $9.5\times 10^{-7}$ \\
+A & LightGBM (12\,h, A) & 24.02 [18.95, 27.97] & +10.20\% & 16.28 & 265.38 & 0.28 & $1.1\times 10^{-6}$ \\
+A & MLP (12\,h, A) & 25.25 [19.55, 29.46] & +5.61\% & 17.43 & 268.89 & 3.64 & $4.3\times 10^{-4}$ \\
+A & LSTM (24\,h, A) & 24.13 [19.29, 28.11] & +9.78\% & 16.80 & 252.74 & 103.2 & $4.8\times 10^{-7}$ \\
+A & GRU (24\,h, A) & 24.14 [19.34, 28.09] & +9.74\% & 16.99 & \textbf{246.92} & 145.5 & $7.5\times 10^{-7}$ \\
+\midrule
+B & Persistence ($t$) & 0.3877 & -- & 0.3756 & 1.364 & -- & -- \\
+B & Seasonal Daily ($t-1\text{d}$) & 0.5134 & $-32.40\%$ & 0.4935 & 2.117 & -- & -- \\
+B & Seasonal Weekly ($t-7\text{d}$) & 0.5544 & $-42.97\%$ & 0.5353 & 2.096 & -- & -- \\
+B & DLinear (24\,h, A) & 0.3517 [0.336, 0.366] & +9.30\% & 0.3356 & 1.647 & 3.03 & $6.4\times 10^{-27}$ \\
+B & Ridge (24\,h, C) & 0.3447 [0.330, 0.360] & +11.11\% & 0.3282 & 1.676 & 0.03 & $6.7\times 10^{-27}$ \\
+B & RF (12\,h, C) & 0.3229 [0.307, 0.337] & +16.73\% & 0.3074 & 1.568 & 2.30 & $2.1\times 10^{-29}$ \\
+B & XGBoost (12\,h, C) & 0.3051 [0.288, 0.317] & +21.31\% & 0.2918 & \textbf{1.376} & 4.18 & $1.4\times 10^{-52}$ \\
+B & LightGBM (12\,h, C) & \textbf{0.3049} [0.288, 0.317] & \textbf{+21.36\%} & \textbf{0.2914} & 1.392 & 1.58 & $7.9\times 10^{-53}$ \\
+B & MLP (12\,h, C) & 0.3339 [0.315, 0.343] & +13.89\% & 0.3177 & 1.642 & 5.47 & $2.1\times 10^{-34}$ \\
+B & LSTM (24\,h, B) & 0.3199 [0.304, 0.330] & +17.51\% & 0.3041 & 1.592 & 32.2 & $3.7\times 10^{-44}$ \\
+B & GRU (24\,h, B) & 0.3138 [0.297, 0.325] & +19.08\% & 0.2979 & 1.591 & 55.8 & $2.9\times 10^{-53}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{Target Scale and $\mathcal{L}_{PAR}$ Loss Trade-Off}
+Comparing raw, standardized (\texttt{std}), and logarithmic ($\log(1+y)$) target scales under MSE (evaluated strictly in original units) explains why logarithmic targets mask tail failures. For scale-invariant XGBoost, \texttt{raw} and \texttt{std} match identically ($25.81$\,Wh on A; $0.320$\,kW on B), whereas \texttt{std} stabilizes GRU relative to \texttt{raw} ($26.04$ vs.\ $26.85$\,Wh global, $225.17$ vs.\ $239.14$\,Wh peak MAE on A; $0.330$ vs.\ $0.331$\,kW, $1.502$ vs.\ $1.524$\,kW on B). Applying \texttt{log1p} reduces ordinary-period error and global MAE ($23.99$\,Wh on A, $0.305$\,kW on B for XGBoost; $24.11$\,Wh, $0.315$\,kW for GRU) but severely worsens peak MAE and negative peak bias (XGBoost: $229.87\to 261.91$\,Wh, bias $-225.04\to -259.79$\,Wh on A; $1.263\to 1.376$\,kW, bias $-1.220\to -1.349$\,kW on B). Interaction tests across MSE, MAE, and Huber confirm that \texttt{log1p} degrades XGBoost peak MAE across all three losses (e.g., Huber $238.94\to 257.44$\,Wh on A; $1.316\to 1.382$\,kW on B) and B GRU ($1.550\to 1.590$\,kW), with only A GRU+MAE improving ($237.62\to 229.72$\,Wh).
+
+On standardized targets (\texttt{std}, Table~\ref{tab:losses}), standard symmetric losses (MSE, MAE, Huber, Quantile~0.5) exhibit large negative peak bias ($-211$ to $-268$\,Wh on A; $-1.22$ to $-1.56$\,kW on B) and near-zero onset recall. Conversely, Quantile~0.9 targets the upper conditional quantile rather than the mean, attaining the lowest $\tau=0.9$ pinball loss ($10.17$/$9.88$ on A; $0.087$/$0.094$ on B) at the cost of doubling global MAE. By combining Huber accuracy with an asymmetric squared peak under-prediction penalty, $\mathcal{L}_{PAR}$ cuts GRU peak MAE from $235.42$ (Huber) and $207.10$ (Weighted Huber) down to \textbf{173.96\,Wh} on A (bias $-121.08$\,Wh, onset recall $0.229$), and from $1.574$ (Huber) and $1.221$ (Weighted Huber) down to \textbf{1.006\,kW} on B (bias $-0.885$\,kW, onset recall $0.208$), while keeping moderate global error ($34.39$\,Wh on A; $0.394$\,kW on B).
+
+\begin{table*}[t]
+\centering\caption{Three-seed loss comparison on standardized targets (\texttt{scale=std}, 12\,h) across XGBoost and GRU: global MAE/RMSE, non-peak MAE, peak MAE, signed peak bias ($\hat{y}-y$), onset recall, and pinball losses ($\tau=0.5, 0.9$).}\label{tab:losses}
+\scriptsize\setlength{\tabcolsep}{2.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccc|cccccccc}
+\toprule
+Data & Loss & \multicolumn{8}{c|}{XGBoost} & \multicolumn{8}{c}{GRU} \\
+ &  & MAE & RMSE & NP-MAE & Pk-MAE & Pk-Bias & Onset & Pin0.5 & Pin0.9 & MAE & RMSE & NP-MAE & Pk-MAE & Pk-Bias & Onset & Pin0.5 & Pin0.9 \\
+\midrule
+A & MSE & 25.81 & \textbf{58.52} & 19.26 & 229.87 & -225.04 & 0.007 & 12.90 & 13.47 & 26.04 & \textbf{59.16} & 19.65 & 225.17 & -211.01 & 0.000 & 13.02 & 13.88 \\
+A & MAE & \textbf{23.11} & 59.80 & 15.74 & 252.91 & -247.73 & 0.000 & \textbf{11.56} & 15.25 & 23.97 & 60.28 & 17.12 & 237.62 & -227.41 & 0.000 & 11.99 & 15.13 \\
+A & Huber & 23.88 & 58.58 & 16.98 & 238.94 & -233.68 & 0.007 & 11.94 & 14.15 & \textbf{23.87} & 59.53 & 17.09 & 235.42 & -224.06 & 0.000 & \textbf{11.94} & 14.69 \\
+A & Weighted Huber & 26.21 & 59.62 & 20.30 & 210.67 & -204.70 & 0.039 & 13.11 & 13.04 & 25.31 & 60.77 & 19.48 & 207.10 & -183.36 & 0.020 & 12.66 & 13.27 \\
+A & Peak-MSE ($\times 5$) & 33.23 & 63.62 & 28.12 & 192.59 & -186.89 & 0.131 & 16.61 & 12.90 & 38.91 & 66.33 & 34.08 & 189.62 & -169.15 & 0.092 & 19.46 & 11.30 \\
+A & Quantile 0.5 & 23.40 & 61.68 & \textbf{15.48} & 270.32 & -267.94 & 0.000 & 11.70 & 16.23 & 23.97 & 60.35 & \textbf{17.08} & 238.49 & -228.83 & 0.000 & 11.98 & 15.10 \\
+A & Quantile 0.9 & 48.96 & 76.55 & 45.54 & \textbf{155.67} & \textbf{-134.81} & \textbf{0.176} & 24.48 & \textbf{10.17} & 46.11 & 84.58 & 41.11 & 202.05 & \textbf{-54.75} & 0.209 & 23.06 & \textbf{9.88} \\
+A & $\mathcal{L}_{PAR}$ & 31.70 & 64.16 & 26.70 & 187.64 & -179.83 & 0.157 & 15.85 & 12.95 & 34.39 & 70.75 & 29.91 & \textbf{173.96} & -121.08 & \textbf{0.229} & 17.20 & 12.94 \\
+\midrule
+B & MSE & 0.320 & 0.452 & 0.308 & 1.263 & -1.220 & 0.035 & 0.160 & 0.142 & 0.330 & 0.464 & 0.315 & 1.502 & -1.480 & 0.000 & 0.165 & 0.168 \\
+B & MAE & 0.298 & \textbf{0.442} & 0.284 & 1.399 & -1.363 & 0.028 & 0.149 & 0.157 & \textbf{0.305} & 0.466 & \textbf{0.289} & 1.582 & -1.558 & 0.000 & \textbf{0.153} & 0.188 \\
+B & Huber & 0.323 & 0.454 & 0.310 & 1.337 & -1.287 & 0.049 & 0.161 & 0.155 & 0.313 & \textbf{0.460} & 0.297 & 1.574 & -1.547 & 0.000 & 0.156 & 0.181 \\
+B & Weighted Huber & 0.333 & 0.471 & 0.322 & 1.183 & -1.114 & 0.083 & 0.167 & 0.148 & 0.345 & 0.499 & 0.335 & 1.221 & -1.190 & 0.111 & 0.173 & 0.171 \\
+B & Peak-MSE ($\times 5$) & 0.335 & 0.472 & 0.325 & 1.172 & -1.145 & 0.049 & 0.168 & 0.140 & 0.374 & 0.520 & 0.365 & 1.138 & -1.108 & 0.111 & 0.187 & 0.158 \\
+B & Quantile 0.5 & \textbf{0.295} & 0.445 & \textbf{0.281} & 1.436 & -1.410 & 0.028 & \textbf{0.147} & 0.167 & \textbf{0.305} & 0.466 & 0.290 & 1.573 & -1.548 & 0.000 & \textbf{0.153} & 0.188 \\
+B & Quantile 0.9 & 0.592 & 0.743 & 0.590 & \textbf{0.716} & \textbf{-0.583} & \textbf{0.292} & 0.296 & \textbf{0.087} & 0.676 & 0.849 & 0.676 & \textbf{0.691} & \textbf{-0.387} & \textbf{0.396} & 0.338 & \textbf{0.094} \\
+B & $\mathcal{L}_{PAR}$ & 0.353 & 0.495 & 0.342 & 1.204 & -1.189 & 0.049 & 0.176 & 0.157 & 0.394 & 0.572 & 0.386 & 1.006 & -0.885 & 0.208 & 0.197 & 0.168 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\section{PA-ACP Calibration, Ablations, and Holdout}\label{sec:pa_acp_results}
+
+\subsection{Conformal Baselines and PA-ACP Ablations}
+The independent XGBoost P95 risk estimator achieves test PR-AUC $0.3907$ (Brier $0.0235$, ECE $0.0090$, Platt-calibrated) on A and PR-AUC $0.1521$ (Brier $0.0112$, ECE $0.0020$, isotonic-calibrated) on B (Fig.~\ref{fig:rel}). Table~\ref{tab:pa_acp} summarizes all 90\% interval baselines and PA-ACP ablations on untouched \texttt{cal}$\to$\texttt{test} splits (Fig.~\ref{fig:tradeoff}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.49\columnwidth]{../figures_v2/fig_reliability_A.pdf}\hfill
+\includegraphics[width=0.49\columnwidth]{../figures_v2/fig_reliability_B.pdf}
+\caption{Reliability diagrams of calibrated P95 exceedance probabilities $p_t$ on \texttt{cal} and \texttt{test} splits for Appliances (A) and Household (B).}\label{fig:rel}
+\end{figure}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.96\textwidth]{../figures_v2/fig_pa_acp_tradeoff.pdf}
+\caption{Peak coverage ($y>q_{95}$) versus mean interval width across conformal baselines and PA-ACP ablations on Dataset~A (left) and Dataset~B (right).}\label{fig:tradeoff}
+\end{figure*}
+
+\begin{table*}[t]
+\centering\caption{90\% prediction intervals on \texttt{test} (A: $N=2{,}960$, $N_{\text{pk}}=92$, $N_{\text{on}}=51$; B: $N=4{,}981$, $N_{\text{pk}}=61$, $N_{\text{on}}=48$): overall and peak coverage with 95\% block-bootstrap CIs, non-peak and onset coverage, global/non-peak/peak widths, Winkler score, and peak upper-bound violation rate.}\label{tab:pa_acp}
+\scriptsize\setlength{\tabcolsep}{2.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccccccc}
+\toprule
+Data & Method & All [95\% CI] & Non-Pk & Peak [95\% CI] & Onset & $W_{\text{all}}$ & $W_{\text{np}}$ & $W_{\text{pk}}$ & Winkler & UpViol$_{\text{pk}}$ \\
+\midrule
+A & Split Conformal & .902 [.880, .929] & .930 & .033 [.000, .076] & .000 & 91.7 & 91.7 & 91.8 & 302.0 & .957 \\
+A & Hour-Conditional & .907 [.887, .928] & .930 & .207 [.120, .304] & .098 & 112.6 & 108.5 & 241.6 & 247.8 & .793 \\
+A & CQR & .919 [.906, .934] & .940 & .250 [.163, .337] & .118 & 116.6 & 110.2 & 313.5 & 208.3 & .750 \\
+A & ACI ($\gamma=0.02$) & .899 [.888, .911] & .921 & .217 [.141, .304] & .020 & 99.1 & 95.2 & 220.3 & 274.0 & .772 \\
+A & Local-$\hat{y}$ Conformal & .914 [.901, .930] & .932 & .348 [.250, .446] & .275 & 89.1 & 82.3 & 302.8 & 225.8 & .641 \\
+A & PA-ACP (Cont., Sym.) & .898 [.877, .922] & .914 & .402 [.315, .500] & .314 & \textbf{82.0} & \textbf{75.9} & 271.1 & 229.8 & .587 \\
+A & PA-ACP (Full: Cont+Asym) & .907 [.890, .929] & .918 & .554 [.446, .652] & .275 & 98.6 & 89.9 & 368.2 & 235.2 & .446 \\
+A & PA-ACP (Rank + Asym) & .920 [.911, .928] & .925 & .761 [.674, .848] & .588 & 125.3 & 112.7 & 519.8 & \textbf{201.8} & .239 \\
+A & PA-ACP (+ Recency) & .906 [.890, .928] & .918 & .543 [.435, .641] & .275 & 96.8 & 88.7 & 349.1 & 235.3 & .446 \\
+A & PA-ACP (Risk Groups) & .918 [.908, .928] & .920 & \textbf{.848} [.772, .913] & \textbf{.804} & 199.4 & 190.1 & 487.8 & 265.7 & \textbf{.141} \\
+A & Split Conf. (Equal Width) & .922 [.902, .945] & .950 & .043 [.011, .087] & .000 & 125.0 & 124.8 & 131.0 & 301.4 & .946 \\
+A & \emph{Oracle (diagnostic)} & \emph{.914 [.895, .935]} & \emph{.911} & \emph{.989 [.967, 1.000]} & \emph{1.000} & \emph{87.7} & \emph{71.3} & \emph{598.8} & \emph{180.0} & \emph{.000} \\
+\midrule
+B & Split Conformal & .925 [.915, .934] & .934 & .164 [.082, .262] & .083 & 1.46 & 1.45 & 1.62 & 1.96 & .836 \\
+B & Hour-Conditional & .917 [.907, .927] & .925 & .295 [.197, .410] & .250 & 1.43 & 1.42 & 2.01 & 1.93 & .705 \\
+B & CQR & .903 [.893, .912] & .911 & .279 [.180, .393] & .208 & 1.30 & 1.30 & 2.01 & \textbf{1.76} & .721 \\
+B & ACI ($\gamma=0.02$) & .901 [.892, .910] & .910 & .148 [.066, .246] & .083 & 1.35 & 1.34 & 1.74 & 1.96 & .852 \\
+B & Local-$\hat{y}$ Conformal & .896 [.885, .905] & .902 & .361 [.246, .492] & .292 & \textbf{1.20} & \textbf{1.18} & 2.11 & 1.85 & .639 \\
+B & PA-ACP (Cont., Sym.) & .888 [.876, .897] & .893 & .443 [.328, .574] & .354 & 1.28 & 1.27 & 2.20 & 1.89 & .557 \\
+B & PA-ACP (Full: Cont+Asym) & .894 [.882, .903] & .898 & .541 [.426, .656] & .438 & 1.33 & 1.32 & 2.35 & 1.92 & .459 \\
+B & PA-ACP (Rank + Asym) & .908 [.898, .917] & .914 & .410 [.295, .541] & .333 & 1.36 & 1.35 & 2.04 & 1.85 & .590 \\
+B & PA-ACP (+ Recency) & .894 [.883, .904] & .899 & .541 [.426, .656] & .438 & 1.33 & 1.32 & 2.31 & 1.92 & .459 \\
+B & PA-ACP (Risk Groups) & .882 [.872, .892] & .882 & \textbf{.869} [.770, .951] & \textbf{.833} & 1.47 & 1.45 & 2.67 & 2.05 & \textbf{.131} \\
+B & Split Conf. (Equal Width) & .902 [.891, .912] & .912 & .115 [.049, .197] & .042 & 1.33 & 1.33 & 1.46 & 1.98 & .885 \\
+B & \emph{Oracle (diagnostic)} & \emph{.912 [.902, .921]} & \emph{.913} & \emph{.836 [.738, .918]} & \emph{.854} & \emph{1.34} & \emph{1.33} & \emph{2.17} & \emph{1.82} & \emph{.098} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+On A, standard baselines exhibit severe peak undercoverage ($0.033$--$0.348$); \textbf{PA-ACP (Rank + Asym)} raises peak coverage to \textbf{0.761} [0.674, 0.848] ($0.588$ on onsets) and achieves the best Winkler score ($201.8$) at $125.3$\,Wh mean width ($W_{\text{np}}=112.7$\,Wh ordinary vs.\ $W_{\text{pk}}=519.8$\,Wh during peaks), whereas equal-width Split Conformal ($125.0$\,Wh) covers only $0.043$ of peaks. On B, \textbf{PA-ACP (Risk Groups)} raises peak coverage from $0.164$ (Split) and $0.279$ (CQR) to \textbf{0.869} [0.770, 0.951] ($0.833$ on onsets) without inflating ordinary-period intervals ($W_{\text{np}}=1.45$\,kW vs.\ Split $1.45$\,kW; $W_{\text{pk}}=2.67$\,kW), while \textbf{PA-ACP (Full)} reaches $0.541$ at $1.33$\,kW ($W_{\text{np}}=1.32$\,kW, $W_{\text{pk}}=2.35$\,kW vs.\ $0.115$ peak coverage for equal-width Split Conformal). Adding recency ($\eta$) leaves test coverage virtually unchanged ($0.543$ on A, $0.541$ on B). Fig.~\ref{fig:episodes} illustrates how PA-ACP expands the upper bound during a peak episode while staying tight during ordinary hours.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{../figures_v2/fig_pa_acp_intervals_B.pdf}
+\caption{Three-day test episode on Household (B): PA-ACP selectively raises the upper bound near extreme demand while remaining tight off-peak.}\label{fig:episodes}
+\end{figure}
+
+\subsection{Multi-Task GRU vs.\ Independent Risk Classifier}
+Over three seeds on A ($\lambda=2.0$), Multi-Task GRU improves P95 risk discrimination over the independent XGBoost classifier (PR-AUC $0.4698 \pm 0.0050$ vs.\ $0.3907$; Brier $0.0228$ vs.\ $0.0235$) and raises \textbf{PA-ACP (Full)} peak coverage from $0.554$ to $0.609$ (onset $0.275\to 0.333$). On B ($\lambda=0.5$), however, Multi-Task GRU underperforms independent XGBoost (PR-AUC $0.1226$ vs.\ $0.1521$; point MAE $0.3248$ vs.\ $0.3062$\,kW), lowering PA-ACP peak coverage ($0.492$ vs.\ $0.541$ Full; $0.836$ vs.\ $0.869$ Risk Groups). Following our pre-specified decision rule, we retain the independent XGBoost risk estimator as the unified pipeline and report this negative result transparently (Fig.~\ref{fig:mt}).
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{../figures_v2/fig_multitask_comparison.pdf}
+\caption{PA-ACP (Rank + Asym) peak coverage when fed by independent XGBoost risk versus Multi-Task GRU risk on A and B.}\label{fig:mt}
+\end{figure}
+
+\subsection{Confirmation on Three Virgin Unseen Holdout Series}
+Evaluating the completely frozen Dataset~B configuration (zero re-tuning) on three unseen UCI ElectricityLoadDiagrams20112014~\cite{uciC} clients (\texttt{MT\_009}, \texttt{MT\_065}, \texttt{MT\_318}, strictly excluding the 6 clients previously explored) confirms out-of-sample transfer (Table~\ref{tab:virgin}). XGBoost improves over persistence by $+31.0\%$, $+16.6\%$, and $+40.1\%$, and PA-ACP consistently boosts peak coverage over Split Conformal, CQR, and equal-width Split Conformal across all three series, while highlighting sensitivity of fixed-calibration methods to marginal distribution shift on \texttt{MT\_009} (where online ACI automatically restores $0.899$ overall coverage).
+
+\begin{table}[t]
+\centering\caption{Frozen Dataset~B transfer to three virgin ELD holdout clients (zero re-tuning; Full = PA-ACP Full Cont+Asym).}\label{tab:virgin}
+\scriptsize\setlength{\tabcolsep}{1.8pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Client (XGB Gain, PR-AUC) & \multicolumn{2}{c}{Split Conf.} & \multicolumn{2}{c}{ACI} & \multicolumn{2}{c}{PA-ACP Groups / Full} \\
+ & All & Peak & All & Peak & All & Peak \\
+\midrule
+\texttt{MT\_009} (+31.0\%, 0.467) & .839 & .396 & .899 & .604 & .851 / .835 & \textbf{.906} / .566 \\
+\texttt{MT\_065} (+16.6\%, 0.846) & .873 & .417 & .898 & .555 & .905 / .889 & \textbf{.909} / .677 \\
+\texttt{MT\_318} (+40.1\%, 0.624) & .881 & .615 & .900 & .788 & .879 / .872 & \textbf{.846} / .712 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Deployment Discussion, Limitations, and Conclusion}\label{sec:conclusion}
+\emph{Prototype deployment.} \input{sections/microservices_short}
+
+\input{sections/limitations}
+
+\emph{Conclusion.} Standard marginal conformal intervals severely under-cover extreme residential demand despite meeting 90\% aggregate coverage. By pairing a leakage-free 55/15/15/15 evaluation protocol with risk-conditioned asymmetric conformal calibration (PA-ACP), peak-regime coverage rises sharply across both benchmark series and three unseen holdout buildings without inflating ordinary-period widths, while the asymmetric loss $\mathcal{L}_{PAR}$ provides an effective complementary lever for point peak accuracy and onset recall.
+
+\balance
+\begin{thebibliography}{99}
+\bibitem{kong2019} W. Kong, Z. Y. Dong, Y. Jia, D. J. Hill, Y. Xu, and Y. Zhang, ``Short-term residential load forecasting based on LSTM recurrent neural network,'' \emph{IEEE Trans. Smart Grid}, vol. 10, no. 1, pp. 841--851, 2019, doi: 10.1109/TSG.2017.2753802.
+\bibitem{haben2021} S. Haben, S. Arora, G. Giasemidis, M. Voss, and D. Vukadinovi{\'c} Greetham, ``Review of low voltage load forecasting: Methods, applications, and recommendations,'' \emph{Appl. Energy}, vol. 304, art. 117798, 2021, doi: 10.1016/j.apenergy.2021.117798.
+\bibitem{kim2019} T.-Y. Kim and S.-B. Cho, ``Predicting residential energy consumption using CNN--LSTM neural networks,'' \emph{Energy}, vol. 182, pp. 72--81, 2019.
+\bibitem{candanedo2017} L. M. Candanedo, V. Feldheim, and D. Deramaix, ``Data driven prediction models of energy use of appliances in a low-energy house,'' \emph{Energy Build.}, vol. 140, pp. 81--97, 2017.
+\bibitem{gilbert2023} C. Gilbert, J. Browell, and B. Stephen, ``Probabilistic load forecasting for the low voltage network: Forecast fusion and daily peaks,'' \emph{Sustain. Energy Grids Netw.}, vol. 34, art. 100998, 2023, doi: 10.1016/j.segan.2023.100998.
+\bibitem{ribeiro2020} R. P. Ribeiro and N. Moniz, ``Imbalanced regression and extreme value prediction,'' \emph{Mach. Learn.}, vol. 109, no. 9--10, pp. 1803--1835, 2020.
+\bibitem{yang2021} Y. Yang, K. Zha, Y.-C. Chen, H. Wang, and D. Katabi, ``Delving into deep imbalanced regression,'' in \emph{Proc. ICML (PMLR)}, vol. 139, 2021, pp. 11842--11851.
+\bibitem{grinsztajn2022} L. Grinsztajn, E. Oyallon, and G. Varoquaux, ``Why do tree-based models still outperform deep learning on typical tabular data?'' in \emph{Adv. Neural Inf. Process. Syst.}, vol. 35, 2022, pp. 507--520.
+\bibitem{zeng2023} A. Zeng, M. Chen, L. Zhang, and Q. Xu, ``Are Transformers effective for time series forecasting?'' in \emph{Proc. AAAI}, vol. 37, no. 9, 2023, doi: 10.1609/aaai.v37i9.26317.
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \emph{Mach. Learn.}, vol. 45, pp. 5--32, 2001.
+\bibitem{chen2016} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. ACM SIGKDD}, 2016, pp. 785--794.
+\bibitem{ke2017} G. Ke \emph{et al.}, ``LightGBM: A highly efficient gradient boosting decision tree,'' in \emph{Adv. Neural Inf. Process. Syst.}, vol. 30, 2017.
+\bibitem{hochreiter1997} S. Hochreiter and J. Schmidhuber, ``Long short-term memory,'' \emph{Neural Comput.}, vol. 9, no. 8, pp. 1735--1780, 1997.
+\bibitem{cho2014} K. Cho \emph{et al.}, ``Learning phrase representations using RNN encoder--decoder for statistical machine translation,'' in \emph{Proc. EMNLP}, 2014, pp. 1724--1734.
+\bibitem{hoerl1970} A. E. Hoerl and R. W. Kennard, ``Ridge regression: Biased estimation for nonorthogonal problems,'' \emph{Technometrics}, vol. 12, no. 1, pp. 55--67, 1970.
+\bibitem{vovk2005} V. Vovk, A. Gammerman, and G. Shafer, \emph{Algorithmic Learning in a Random World}. New York, NY, USA: Springer, 2005.
+\bibitem{romano2019} Y. Romano, E. Patterson, and E. J. Cand{\`e}s, ``Conformalized quantile regression,'' in \emph{Adv. Neural Inf. Process. Syst.}, vol. 32, 2019.
+\bibitem{tibshirani2019} R. J. Tibshirani, R. F. Barber, E. J. Cand{\`e}s, and A. Ramdas, ``Conformal prediction under covariate shift,'' in \emph{Adv. Neural Inf. Process. Syst.}, vol. 32, 2019.
+\bibitem{gibbs2021} I. Gibbs and E. Cand{\`e}s, ``Adaptive conformal inference under distribution shift,'' in \emph{Adv. Neural Inf. Process. Syst.}, vol. 34, 2021.
+\bibitem{guan2023} L. Guan, ``Localized conformal prediction: A generalized inference framework for conformal prediction,'' \emph{Biometrika}, vol. 110, no. 1, pp. 33--50, 2023.
+\bibitem{barber2023} R. F. Barber, E. J. Cand{\`e}s, A. Ramdas, and R. J. Tibshirani, ``Conformal prediction beyond exchangeability,'' \emph{Ann. Statist.}, vol. 51, no. 2, pp. 816--845, 2023.
+\bibitem{angelopoulos2023} A. N. Angelopoulos, E. J. Cand{\`e}s, and R. J. Tibshirani, ``Conformal PID control for time series prediction,'' in \emph{Adv. Neural Inf. Process. Syst.}, vol. 36, 2023, pp. 23047--23074.
+\bibitem{lim2021} B. Lim and S. Zohren, ``Time-series forecasting with deep learning: A survey,'' \emph{Philos. Trans. R. Soc. A}, vol. 379, art. 20200209, 2021.
+\bibitem{cerqueira2020} V. Cerqueira, L. Torgo, and I. Mozeti\v{c}, ``Evaluating time series forecasting models: An empirical study on performance estimation methods,'' \emph{Mach. Learn.}, vol. 109, pp. 1997--2028, 2020.
+\bibitem{diebold1995} F. X. Diebold and R. S. Mariano, ``Comparing predictive accuracy,'' \emph{J. Bus. Econ. Stat.}, vol. 13, no. 3, pp. 253--263, 1995.
+\bibitem{harvey1997} D. Harvey, S. Leybourne, and P. Newbold, ``Testing the equality of prediction mean squared errors,'' \emph{Int. J. Forecast.}, vol. 13, no. 2, pp. 281--291, 1997.
+\bibitem{gneiting2007} T. Gneiting and A. E. Raftery, ``Strictly proper scoring rules, prediction, and estimation,'' \emph{J. Amer. Stat. Assoc.}, vol. 102, no. 477, pp. 359--378, 2007.
+\bibitem{uciA} L. Candanedo, ``Appliances Energy Prediction,'' UCI Machine Learning Repository, 2017, doi: 10.24432/C5VC8G.
+\bibitem{uciB} G. H\'ebrail and A. B\'erard, ``Individual Household Electric Power Consumption,'' UCI Machine Learning Repository, 2006, doi: 10.24432/C58K54.
+\bibitem{uciC} A. Trindade, ``ElectricityLoadDiagrams20112014,'' UCI Machine Learning Repository, 2015, doi: 10.24432/C58C86.
+\end{thebibliography}
+
+\end{document}
+

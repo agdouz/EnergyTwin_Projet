@@ -1,0 +1,60 @@
+{
+  "A": {
+    "xinfo": {
+      "window_h": 12,
+      "W": 72,
+      "feature_set": "A",
+      "cfg": {
+        "max_depth": 4
+      }
+    },
+    "risk_clf_desc": "Set A, unweighted",
+    "cal_mode": "platt",
+    "aci_gamma": 0.02,
+    "local_yhat_sigma": 0.5,
+    "pa_acp_groups": {
+      "n_bins": 3,
+      "asym_hi": 0.01
+    },
+    "pa_acp_cont_sym_sigma": 0.05,
+    "pa_acp_full": {
+      "sigma": 0.2,
+      "alpha_pos_min": 0.01
+    },
+    "pa_acp_rank": {
+      "sigma_u": 0.05,
+      "alpha_pos_min": 0.01
+    },
+    "pa_acp_recency_eta": 2.0,
+    "main_continuous_variant": "rank"
+  },
+  "B": {
+    "xinfo": {
+      "window_h": 12,
+      "W": 12,
+      "feature_set": "C",
+      "cfg": {
+        "max_depth": 6
+      }
+    },
+    "risk_clf_desc": "Set C, unweighted",
+    "cal_mode": "isotonic",
+    "aci_gamma": 0.02,
+    "local_yhat_sigma": 0.25,
+    "pa_acp_groups": {
+      "n_bins": 2,
+      "asym_hi": 0.01
+    },
+    "pa_acp_cont_sym_sigma": 0.01,
+    "pa_acp_full": {
+      "sigma": 0.02,
+      "alpha_pos_min": 0.01
+    },
+    "pa_acp_rank": {
+      "sigma_u": 0.25,
+      "alpha_pos_min": 0.03
+    },
+    "pa_acp_recency_eta": 0.5,
+    "main_continuous_variant": "full"
+  }
+}

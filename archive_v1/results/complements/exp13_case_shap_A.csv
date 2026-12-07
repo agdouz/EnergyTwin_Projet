@@ -1,0 +1,16 @@
+feature,group,SHAP
+y_lag1,target lags,1.0502151
+y_log@t,last value of the target,0.5701559
+y_lag2,target lags,0.2191666
+y_lag9,target lags,0.04867755
+hour_cos@t,calendar,0.03248403
+y_lag11,target lags,-0.020557197
+y_lag8,target lags,0.019330295
+hour_sin@t,calendar,-0.01920746
+y_lag10,target lags,-0.01897321
+y_lag6,target lags,0.017364318
+T_out@t,weather / outside,0.013600148
+RH_1@t,room sensors,-0.0124679655
+T3@t,room sensors,0.011810518
+y_lag3,target lags,0.011173135
+y_lag74,target lags,-0.010605844

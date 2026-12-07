@@ -1,0 +1,69 @@
+{
+  "dataset": "Household (1 h)",
+  "unit": "kW",
+  "step_minutes": 60,
+  "horizon_steps": 1,
+  "features": [
+    "Global_reactive_power",
+    "Voltage",
+    "Sub_metering_1",
+    "Sub_metering_2",
+    "Sub_metering_3",
+    "hour_sin",
+    "hour_cos",
+    "dow_sin",
+    "dow_cos",
+    "doy_sin",
+    "doy_cos",
+    "y_log"
+  ],
+  "target_log1p_mean": 0.6509042446086589,
+  "target_log1p_std": 0.3977847886539433,
+  "alert_threshold": 2.9041266798973076,
+  "models": {
+    "Ridge": {
+      "file": "models/B_ridge.joblib",
+      "W": 72,
+      "params": {
+        "alpha": 100.0
+      },
+      "val_MAE": 0.4055901025886656
+    },
+    "Random Forest": {
+      "file": "models/B_random_forest.joblib",
+      "W": 12,
+      "params": {
+        "max_depth": 12,
+        "max_features": 0.66
+      },
+      "val_MAE": 0.3462458577520483
+    },
+    "XGBoost": {
+      "file": "models/B_xgboost.json",
+      "W": 24,
+      "params": {
+        "max_depth": 8,
+        "learning_rate": 0.03
+      },
+      "val_MAE": 0.33937540931693944
+    },
+    "LSTM": {
+      "file": "models/B_lstm.keras",
+      "W": 12,
+      "params": {
+        "units": 32,
+        "lr": 0.003
+      },
+      "val_MAE": 0.3515062345503725
+    },
+    "LSTM + Attention": {
+      "file": "models/B_lstm_attention.keras",
+      "W": 12,
+      "params": {
+        "units": 32,
+        "lr": 0.001
+      },
+      "val_MAE": 0.3517801169919392
+    }
+  }
+}

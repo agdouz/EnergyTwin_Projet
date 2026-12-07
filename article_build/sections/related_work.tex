@@ -1,0 +1,31 @@
+\subsection{Electrical peak forecasting}
+Building and low-voltage load forecasting studies highlight high volatility, appliance start-ups, and strong seasonality~\cite{haben2021,candanedo2017}. Recurrent networks~\cite{kong2019,kim2019} and boosted trees~\cite{chen2016,ke2017,grinsztajn2022} are widely compared, and simple linear decompositions (DLinear) remain strong univariate baselines~\cite{zeng2023}. Gilbert \emph{et al.}~\cite{gilbert2023} emphasize probabilistic forecasting of daily peaks rather than aggregate point error alone.
+
+\subsection{Rare temporal events and imbalanced regression}
+Standard regression objectives (MSE, MAE) are dominated by ordinary periods and systematically under-predict extreme peaks. Formal frameworks for imbalanced continuous targets introduce target relevance functions and extreme-oriented evaluation (SERA)~\cite{ribeiro2020}, or label/feature distribution smoothing for deep imbalanced regression~\cite{yang2021}. For operational peak-risk warnings, average accuracy must be complemented by peak-regime MAE, onset recall, and peak-conditioned coverage.
+
+\subsection{Joint regression and classification}
+Multi-task architectures share a temporal encoder across point forecasting and discrete peak exceedance heads, aiming to align latent representations with rare extremes. However, joint training can also create gradient interference when auxiliary weighting is large, so gains over independent forecasters and classifiers must be verified on held-out validation splits rather than assumed.
+
+\subsection{Conditional, localized, and adaptive conformal prediction}
+Split conformal prediction~\cite{vovk2005} and conformalized quantile regression (CQR)~\cite{romano2019} provide finite-sample marginal coverage under exchangeability, but marginal validity does not protect the high-load tail. Weighted conformal prediction addresses covariate shift via likelihood ratios~\cite{tibshirani2019} and extends beyond exchangeability via non-symmetric score weighting~\cite{barber2023}, while localized conformal prediction (LCP) adapts intervals to local neighborhoods~\cite{guan2023}. In time series, Adaptive Conformal Inference (ACI)~\cite{gibbs2021} and Conformal PID control~\cite{angelopoulos2023} dynamically update miscoverage levels to maintain time-averaged coverage under shift, yet they do not condition asymmetric upper/lower tails on predicted peak probability $p_t$.
+
+\begin{table*}[t]
+\centering
+\caption{Comparative positioning of PA-ACP relative to representative forecasting and conformal uncertainty methods.}\label{tab:lit_comp}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{2.4cm}p{2.2cm}p{2.6cm}p{2.2cm}p{1.9cm}p{2.0cm}p{2.0cm}}
+\toprule
+Method & Target problem & Uncertainty / loss & Risk conditioning & Asymmetry & Adaptivity & Peak focus\\\midrule
+Split conformal~\cite{vovk2005} & Generic regression & Unweighted residual quantile & No & No & No & No\\
+CQR~\cite{romano2019} & Heteroscedastic regression & Quantile regression + conformal & Indirect (width) & Symmetric score & No & Indirect\\
+LCP~\cite{guan2023} & Local conditional coverage & Feature-kernel weighted conformal & Feature similarity & Symmetric & No & Local only\\
+Weighted / Beyond exch.~\cite{tibshirani2019,barber2023} & Covariate / non-exch.\ shift & Weighted quantiles & Density / fixed weights & Symmetric & Optional decay & No\\
+ACI / Conformal PID~\cite{gibbs2021,angelopoulos2023} & Time-series shift & Online $\alpha_t$ / PID feedback & No & No & Yes (online) & No\\
+Imbalanced reg.~\cite{ribeiro2020,yang2021} & Skewed continuous targets & Relevance / LDS / FDS & Target density & Cost-sensitive & No & Point extremes\\
+Gilbert \emph{et al.}~\cite{gilbert2023} & Low-voltage daily peaks & Probabilistic peak fusion & Peak regime & Decision-oriented & Calendar & Yes\\
+\textbf{PA-ACP (proposed)} & Extreme residential demand & \textbf{Risk-weighted / binned signed conformal} & \textbf{Predicted $p_t = P(y_{t+1}>q_{95}\mid X_t)$} & \textbf{Risk-adaptive $(\alpha_t^-, \alpha_t^+)$} & \textbf{Empirical cal$\to$test (+ optional recency)} & \textbf{Peak \& onset coverage}\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\emph{Synthesis.} Existing methods address localization~\cite{guan2023}, non-exchangeable weighting~\cite{barber2023}, online drift~\cite{gibbs2021,angelopoulos2023}, or imbalanced point loss~\cite{ribeiro2020,yang2021} separately. PA-ACP integrates risk-conditioned kernel/binned localization with risk-adaptive asymmetric tail allocation and ESS safeguards specifically for extreme residential demand. Because heuristic weights and temporal dependence break exchangeability, PA-ACP is evaluated empirically against all baselines on untouched calibration/test splits and three virgin holdout series.

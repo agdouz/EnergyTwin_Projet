@@ -1,0 +1,74 @@
+PASS exp1_best_A_GRU_preds.csv: standardized schema & split values
+exp1_best_A_GRU_preds.csv cal: rows=2959 peaks=90 onsets=52
+PASS exp1_best_A_GRU_preds.csv [cal]: MAE_all=24.0392432406; MAE_nonpeak=17.00403434; MAE_peak=248.306069195; N=2959; N_nonpeak=2869; N_peak=90; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+exp1_best_A_GRU_preds.csv test: rows=2960 peaks=92 onsets=51
+PASS exp1_best_A_GRU_preds.csv [test]: MAE_all=24.2836070738; MAE_nonpeak=16.9930553746; MAE_peak=251.558631785; N=2960; N_nonpeak=2868; N_peak=92; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+exp1_best_A_GRU_preds.csv val: rows=2960 peaks=116 onsets=64
+PASS exp1_best_A_GRU_preds.csv [val]: MAE_all=25.1352384586; MAE_nonpeak=16.6716781779; MAE_peak=232.638388789; N=2960; N_nonpeak=2844; N_peak=116; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+PASS exp1_best_A_XGBoost_preds.csv: standardized schema & split values
+exp1_best_A_XGBoost_preds.csv cal: rows=2959 peaks=90 onsets=52
+PASS exp1_best_A_XGBoost_preds.csv [cal]: MAE_all=24.3727949709; MAE_nonpeak=16.9038231028; MAE_peak=262.467020411; N=2959; N_nonpeak=2869; N_peak=90; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+exp1_best_A_XGBoost_preds.csv test: rows=2960 peaks=92 onsets=51
+PASS exp1_best_A_XGBoost_preds.csv [test]: MAE_all=23.9280167342; MAE_nonpeak=16.3156616868; MAE_peak=261.234911038; N=2960; N_nonpeak=2868; N_peak=92; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+exp1_best_A_XGBoost_preds.csv val: rows=2960 peaks=116 onsets=64
+PASS exp1_best_A_XGBoost_preds.csv [val]: MAE_all=24.8058808477; MAE_nonpeak=15.9389510788; MAE_peak=242.198538285; N=2960; N_nonpeak=2844; N_peak=116; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+PASS exp1_best_B_GRU_preds.csv: standardized schema & split values
+exp1_best_B_GRU_preds.csv cal: rows=5102 peaks=185 onsets=127
+PASS exp1_best_B_GRU_preds.csv [cal]: MAE_all=0.35987865249; MAE_nonpeak=0.324068623467; MAE_peak=1.3116511536; N=5102; N_nonpeak=4917; N_peak=185; monotonic=PASS (3.061<3.066); identity=PASS; global_bound=PASS
+exp1_best_B_GRU_preds.csv test: rows=4981 peaks=61 onsets=48
+PASS exp1_best_B_GRU_preds.csv [test]: MAE_all=0.311845307542; MAE_nonpeak=0.296334534213; MAE_peak=1.56287817276; N=4981; N_nonpeak=4920; N_peak=61; monotonic=PASS (3.048<3.065); identity=PASS; global_bound=PASS
+exp1_best_B_GRU_preds.csv val: rows=5118 peaks=76 onsets=60
+PASS exp1_best_B_GRU_preds.csv [val]: MAE_all=0.299702336827; MAE_nonpeak=0.279203998141; MAE_peak=1.65960527963; N=5118; N_nonpeak=5042; N_peak=76; monotonic=PASS (3.059<3.068); identity=PASS; global_bound=PASS
+PASS exp1_best_B_XGBoost_preds.csv: standardized schema & split values
+exp1_best_B_XGBoost_preds.csv cal: rows=5102 peaks=185 onsets=127
+PASS exp1_best_B_XGBoost_preds.csv [cal]: MAE_all=0.345274484094; MAE_nonpeak=0.313331567535; MAE_peak=1.19426540691; N=5102; N_nonpeak=4917; N_peak=185; monotonic=PASS (3.061<3.066); identity=PASS; global_bound=PASS
+exp1_best_B_XGBoost_preds.csv test: rows=4981 peaks=61 onsets=48
+PASS exp1_best_B_XGBoost_preds.csv [test]: MAE_all=0.306151408442; MAE_nonpeak=0.292372828291; MAE_peak=1.41747295505; N=4981; N_nonpeak=4920; N_peak=61; monotonic=PASS (3.048<3.065); identity=PASS; global_bound=PASS
+exp1_best_B_XGBoost_preds.csv val: rows=5118 peaks=76 onsets=60
+PASS exp1_best_B_XGBoost_preds.csv [val]: MAE_all=0.290496151022; MAE_nonpeak=0.273216776717; MAE_peak=1.43684622009; N=5118; N_nonpeak=5042; N_peak=76; monotonic=PASS (3.059<3.068); identity=PASS; global_bound=PASS
+PASS exp3_pa_acp_A_preds.csv: standardized schema & split values
+exp3_pa_acp_A_preds.csv cal: rows=2959 peaks=90 onsets=52
+PASS exp3_pa_acp_A_preds.csv [cal]: MAE_all=24.3727949709; MAE_nonpeak=16.9038231028; MAE_peak=262.467020411; N=2959; N_nonpeak=2869; N_peak=90; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+exp3_pa_acp_A_preds.csv test: rows=2960 peaks=92 onsets=51
+PASS exp3_pa_acp_A_preds.csv [test]: MAE_all=23.9280167342; MAE_nonpeak=16.3156616868; MAE_peak=261.234911038; N=2960; N_nonpeak=2868; N_peak=92; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+exp3_pa_acp_A_preds.csv val: rows=2960 peaks=116 onsets=64
+PASS exp3_pa_acp_A_preds.csv [val]: MAE_all=24.8058808477; MAE_nonpeak=15.9389510788; MAE_peak=242.198538285; N=2960; N_nonpeak=2844; N_peak=116; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+PASS exp3_pa_acp_B_preds.csv: standardized schema & split values
+exp3_pa_acp_B_preds.csv cal: rows=5102 peaks=185 onsets=127
+PASS exp3_pa_acp_B_preds.csv [cal]: MAE_all=0.345274484094; MAE_nonpeak=0.313331567535; MAE_peak=1.19426540691; N=5102; N_nonpeak=4917; N_peak=185; monotonic=PASS (3.061<3.066); identity=PASS; global_bound=PASS
+exp3_pa_acp_B_preds.csv test: rows=4981 peaks=61 onsets=48
+PASS exp3_pa_acp_B_preds.csv [test]: MAE_all=0.306151408442; MAE_nonpeak=0.292372828291; MAE_peak=1.41747295505; N=4981; N_nonpeak=4920; N_peak=61; monotonic=PASS (3.048<3.065); identity=PASS; global_bound=PASS
+exp3_pa_acp_B_preds.csv val: rows=5118 peaks=76 onsets=60
+PASS exp3_pa_acp_B_preds.csv [val]: MAE_all=0.290496151022; MAE_nonpeak=0.273216776717; MAE_peak=1.43684622009; N=5118; N_nonpeak=5042; N_peak=76; monotonic=PASS (3.059<3.068); identity=PASS; global_bound=PASS
+PASS exp5_virgin_MT_009_preds.csv: standardized schema & split values
+exp5_virgin_MT_009_preds.csv cal: rows=3946 peaks=28 onsets=24
+PASS exp5_virgin_MT_009_preds.csv [cal]: MAE_all=4.43858293545; MAE_nonpeak=4.38302587648; MAE_peak=12.212602829; N=3946; N_nonpeak=3918; N_peak=28; monotonic=PASS (102.3<102.7); identity=PASS; global_bound=PASS
+exp5_virgin_MT_009_preds.csv test: rows=3946 peaks=53 onsets=35
+PASS exp5_virgin_MT_009_preds.csv [test]: MAE_all=5.35464944649; MAE_nonpeak=5.25081605187; MAE_peak=12.9815061491; N=3946; N_nonpeak=3893; N_peak=53; monotonic=PASS (102.3<102.7); identity=PASS; global_bound=PASS
+PASS exp5_virgin_MT_065_preds.csv: standardized schema & split values
+exp5_virgin_MT_065_preds.csv cal: rows=3946 peaks=220 onsets=78
+PASS exp5_virgin_MT_065_preds.csv [cal]: MAE_all=5.32852253597; MAE_nonpeak=5.03014431426; MAE_peak=10.3819646; N=3946; N_nonpeak=3726; N_peak=220; monotonic=PASS (100.9<100.9); identity=PASS; global_bound=PASS
+exp5_virgin_MT_065_preds.csv test: rows=3946 peaks=319 onsets=110
+PASS exp5_virgin_MT_065_preds.csv [test]: MAE_all=5.83193386239; MAE_nonpeak=5.26562098453; MAE_peak=12.2708580254; N=3946; N_nonpeak=3627; N_peak=319; monotonic=PASS (100.9<100.9); identity=PASS; global_bound=PASS
+PASS exp5_virgin_MT_318_preds.csv: standardized schema & split values
+exp5_virgin_MT_318_preds.csv cal: rows=3946 peaks=31 onsets=12
+PASS exp5_virgin_MT_318_preds.csv [cal]: MAE_all=7.93292961499; MAE_nonpeak=7.91224035437; MAE_peak=10.5457830123; N=3946; N_nonpeak=3915; N_peak=31; monotonic=PASS (271.7<271.7); identity=PASS; global_bound=PASS
+exp5_virgin_MT_318_preds.csv test: rows=3946 peaks=52 onsets=22
+PASS exp5_virgin_MT_318_preds.csv [test]: MAE_all=8.99995629112; MAE_nonpeak=8.90723446469; MAE_peak=15.9433946011; N=3946; N_nonpeak=3894; N_peak=52; monotonic=PASS (271.5<271.7); identity=PASS; global_bound=PASS
+PASS ref_A_xgboost_preds.csv: standardized schema & split values
+ref_A_xgboost_preds.csv cal: rows=2959 peaks=90 onsets=52
+PASS ref_A_xgboost_preds.csv [cal]: MAE_all=28.6584697395; MAE_nonpeak=20.0472745648; MAE_peak=303.164235921; N=2959; N_nonpeak=2869; N_peak=90; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+ref_A_xgboost_preds.csv test: rows=2960 peaks=92 onsets=51
+PASS ref_A_xgboost_preds.csv [test]: MAE_all=40.513011312; MAE_nonpeak=31.5846402114; MAE_peak=318.845275622; N=2960; N_nonpeak=2868; N_peak=92; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+ref_A_xgboost_preds.csv val: rows=2960 peaks=116 onsets=64
+PASS ref_A_xgboost_preds.csv [val]: MAE_all=29.7891333649; MAE_nonpeak=19.3400552807; MAE_peak=285.971702944; N=2960; N_nonpeak=2844; N_peak=116; monotonic=PASS (350<360); identity=PASS; global_bound=PASS
+PASS ref_B_xgboost_preds.csv: standardized schema & split values
+ref_B_xgboost_preds.csv cal: rows=5102 peaks=185 onsets=127
+PASS ref_B_xgboost_preds.csv [cal]: MAE_all=0.342457931971; MAE_nonpeak=0.309375380504; MAE_peak=1.2217385026; N=5102; N_nonpeak=4917; N_peak=185; monotonic=PASS (3.061<3.066); identity=PASS; global_bound=PASS
+ref_B_xgboost_preds.csv test: rows=4981 peaks=61 onsets=48
+PASS ref_B_xgboost_preds.csv [test]: MAE_all=0.299233726351; MAE_nonpeak=0.285712520068; MAE_peak=1.38979659379; N=4981; N_nonpeak=4920; N_peak=61; monotonic=PASS (3.048<3.065); identity=PASS; global_bound=PASS
+ref_B_xgboost_preds.csv val: rows=5118 peaks=76 onsets=60
+PASS ref_B_xgboost_preds.csv [val]: MAE_all=0.290163700791; MAE_nonpeak=0.272240799561; MAE_peak=1.47920670075; N=5118; N_nonpeak=5042; N_peak=76; monotonic=PASS (3.059<3.068); identity=PASS; global_bound=PASS
+PASS split_summary.csv: 8 rows, zero NaN MAE values
+PASS exp0_baseline_summary.csv: 24 rows, zero NaN MAE values
+PASS exp1_fair_benchmark.csv: 100 rows, zero NaN MAE values

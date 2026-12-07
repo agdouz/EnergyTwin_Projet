@@ -1,0 +1,216 @@
+
+\subsection{Fonctions de perte et prévision des pics}\label{sec:loss}
+Tous les modèles de la comparaison minimisent une erreur quadratique sur $\log(1+y)$, qui comprime les pics. Le Tableau~\ref{tab:loss} compare, pour XGBoost (3 graines), la MAE, la perte de Huber, la perte quantile à 0,9, des pertes pondérées (pics $\times5$, sous-estimation $\times3$) et l'erreur quadratique sans logarithme. Il y a un compromis net entre l'erreur moyenne et l'erreur sur les pics. \textbf{La perte MAE donne la meilleure erreur moyenne} (22,75 Wh contre 24,85 sur A, $-8{,}5$\,\% ; 0,287 contre 0,296 kW sur B, $-3{,}0$\,\%), mais ne règle pas les pics. Les pertes qui pénalisent la sous-estimation réduisent le biais sur les pics (de $-189$ à $-154$ Wh sur A pour l'erreur quadratique brute) et font passer le rappel d'alerte de 0,34 à 0,46--0,48 et le rappel sur les débuts de pic de 0,07 à 0,13, mais au prix d'une MAE plus mauvaise de 11 à 18\,\% sur A (27,5 à 29,4 Wh). La perte quantile à 0,9 détecte le plus (rappel de 0,75 et rappel sur les débuts de pic de 0,51 sur A), mais sa MAE double (48 Wh) : c'est un détecteur de pics, pas une prévision. Sur B, aucune perte ne règle le problème (rappel de 0,07 à 0,10, hormis le quantile).
+
+\begin{table}[t]
+\caption{XGBoost selon la perte (test, 3 graines). Biais : prévision $-$ réel sur les pics. Rappel et F1 pour le seuil P95 ; Déb. : rappel sur les débuts de pic.}\label{tab:loss}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+ & MAE & Biais & Rapp. & F1 & Déb.\\
+\midrule
+\multicolumn{6}{l}{\textit{A (Wh)}}\\
+MSE sur log (réf.) & 24,9 & $-189$ & 0,34 & 0,46 & 0,07\\
+MAE & \best{22,7} & $-182$ & 0,35 & 0,46 & 0,05\\
+Huber & 23,4 & $-173$ & 0,34 & 0,43 & 0,05\\
+MSE brute & 29,4 & $-154$ & 0,46 & 0,52 & 0,13\\
+Pondérée (pics $\times5$) & 27,5 & $-172$ & 0,47 & \best{0,53} & 0,11\\
+Asymétrique ($\times3$) & 28,6 & $-157$ & 0,48 & 0,52 & 0,13\\
+Quantile 0,9 & 48,4 & $-36$ & \best{0,75} & 0,44 & \best{0,51}\\
+\multicolumn{6}{l}{\textit{B (kW)}}\\
+MSE sur log (réf.) & 0,296 & $-1{,}34$ & 0,07 & 0,13 & 0,01\\
+MAE & \best{0,287} & $-1{,}36$ & 0,09 & 0,16 & 0,01\\
+Huber & 0,293 & $-1{,}34$ & 0,11 & 0,17 & 0,02\\
+Pondérée (pics $\times5$) & 0,302 & $-1{,}26$ & 0,11 & 0,16 & 0,03\\
+Quantile 0,9 & 0,529 & $-0{,}67$ & \best{0,36} & \best{0,27} & \best{0,20}\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Stratégies d'alerte}\label{sec:alert}
+\textbf{Constat de départ.} Avec la règle de la première version (une alerte si la prévision dépasse le seuil), les modèles de régression ne signalent que 29\,\% (A) et 9\,\% (B) des dépassements pour XGBoost, la persistance obtient le meilleur F1 sur B et le meilleur rappel sur A, et aucun modèle n'a de rappel sur les débuts de pic supérieur à 3\,\% (Tableau~\ref{tab:alert0}). La persistance réagit après le début du pic : elle a un rappel de 100\,\% sur les continuations et de 0 sur les débuts. Son bon F1 ne mesure pas une anticipation, mais le fait que les pics durent plus d'un pas : tous les épisodes qu'elle signale le sont après leur début (46\,\% des épisodes de A, 28\,\% de B) et le reste est manqué (54\,\% et 72\,\%).
+
+\begin{table}[t]
+\caption{Règle simple (prévision $>$ seuil P95), test, modèles sauvegardés du notebook principal. P : précision, R : rappel, Déb. : rappel sur les débuts de pic.}\label{tab:alert0}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{\textbf{A (290 Wh)}} & \multicolumn{4}{c}{\textbf{B (2,9 kW)}}\\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+\textbf{Modèle} & P & R & F1 & Déb. & P & R & F1 & Déb.\\
+\midrule
+Persist. & 0,49 & \best{0,48} & \best{0,48} & 0,00 & 0,26 & \best{0,26} & \best{0,26} & 0,00\\
+Ridge & 0,69 & 0,36 & 0,48 & 0,00 & 0,70 & 0,08 & 0,15 & 0,00\\
+Random F. & 0,71 & 0,31 & 0,43 & 0,03 & 0,50 & 0,09 & 0,16 & 0,00\\
+XGBoost & 0,74 & 0,29 & 0,42 & 0,01 & 0,53 & 0,09 & 0,16 & 0,02\\
+LSTM & 0,75 & 0,29 & 0,42 & 0,00 & 0,23 & 0,04 & 0,06 & 0,00\\
+LSTM + att. & 0,61 & 0,34 & 0,44 & 0,03 & 0,33 & 0,06 & 0,10 & 0,02\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Seuils et réglage sur la validation (points 36 et 37).} Un seuil de décision plus bas, choisi sur la validation, change nettement le résultat. Le Tableau~\ref{tab:alert} compare, pour le seuil P95, sept stratégies : la règle simple, un seuil de décision réglé pour le meilleur F1, un seuil réglé pour le coût minimal (non détecté $=5$, fausse alerte $=1$), et un classifieur direct XGBoost avec poids de classes (point 39). Sur A, XGBoost réglé pour le meilleur F1 passe d'un rappel de 0,35 à 0,62 et d'un F1 de 0,46 à 0,51 ; le rappel sur les débuts de pic passe de 0,06 à 0,30 et les épisodes manqués de 59\,\% à 36\,\%. Le coût asymétrique (point 40) va plus loin : rappel de 0,70, 41\,\% des débuts de pic anticipés et 27\,\% d'épisodes manqués, au prix d'une précision de 0,35 (deux fausses alertes sur trois). Sur B, les gains sont plus modestes (rappel de 0,07 à 0,30, F1 de 0,12 à 0,27) et 69 à 75\,\% des épisodes restent manqués.
+
+\textbf{Régression ou classifieur direct (point 39).} Le classifieur direct n'est \emph{pas} meilleur que la régression avec un seuil réglé : sur A, F1 de 0,505 (probabilité $>0{,}5$) et 0,485 (coût minimal) contre 0,508 et 0,468 pour la régression ; sur B, 0,219 et 0,249 contre 0,272 et 0,256. Il n'améliore pas non plus la PR-AUC (0,50 contre 0,54 sur A, 0,195 contre 0,21 sur B), et il est moins fiable pour le seuil P99 (rappel de 0,15 sur A). La régression avec seuil réglé est donc préférable : un seul modèle fait à la fois la prévision et l'alerte.
+
+\textbf{Plusieurs seuils (point 37).} Avec P90, l'alerte est plus facile (A : F1 de 0,73, rappel de 0,68 ; B : F1 de 0,37) car il y a beaucoup plus de dépassements (10,5\,\% de A, 3,9\,\% de B), et la persistance atteint presque le même F1 sur A (0,72). Avec P99, les dépassements sont très rares (0,9\,\% de A, 0,2\,\% de B) : le F1 tombe à 0,32 (A) et 0,12 (B) et n'a plus de sens statistique sur B (une dizaine de dépassements). Le seuil le plus utile est donc P90 à P95 ; le choix dépend du coût d'une fausse alerte.
+
+\textbf{Délai d'anticipation (point 42).} Une alerte émise un pas avant un dépassement est une anticipation ; émise pendant l'épisode, elle est tardive. Le Tableau~\ref{tab:alert} distingue les deux. La persistance n'anticipe jamais (0\,\%) et détecte 46\,\% des épisodes de A après coup. XGBoost réglé pour le F1 en anticipe 30\,\%, et pour le coût minimal 41\,\% (A) ; sur B, 14\,\% et 20\,\%. Anticiper la moitié des pics reste hors de portée avec ces variables, ce qui rejoint l'analyse du 27 mai.
+
+\begin{table*}[t]
+\caption{Stratégies d'alerte pour le seuil P95, test (A : 135 dépassements, B : 86), modèles réentraînés dans l'expérience dédiée (graine 42) : d'où des valeurs un peu différentes du Tableau~ef{tab:alert0} pour la même règle (XGBoost, F1 de 0,46 contre 0,42), ce qui illustre la sensibilité à l'entraînement. Ant. : épisodes anticipés (alerte émise avant le début) ; Manq. : épisodes manqués ; Déb. : rappel sur les débuts de pic.}\label{tab:alert}\footnotesize
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccccccccc@{}}
+\toprule
+ & \multicolumn{6}{c}{\textbf{A (290 Wh)}} & \multicolumn{6}{c}{\textbf{B (2,9 kW)}}\\
+\cmidrule(lr){2-7}\cmidrule(l){8-13}
+\textbf{Stratégie} & P & R & F1 & PR-AUC & Ant. & Manq. & P & R & F1 & PR-AUC & Ant. & Manq.\\
+\midrule
+Persistance & 0,49 & 0,48 & 0,48 & 0,49 & 0\,\% & 54\,\% & 0,26 & 0,26 & 0,26 & 0,20 & 0\,\% & 72\,\%\\
+XGBoost, règle simple & 0,69 & 0,35 & 0,46 & 0,54 & 6\,\% & 59\,\% & 0,40 & 0,07 & 0,12 & 0,21 & 0\,\% & 92\,\%\\
+XGBoost, meilleur F1 (val.) & 0,43 & 0,62 & \best{0,51} & 0,54 & 30\,\% & 36\,\% & 0,25 & 0,30 & \best{0,27} & 0,21 & 14\,\% & 75\,\%\\
+XGBoost, coût minimal & 0,35 & \best{0,70} & 0,47 & 0,54 & \best{41\,\%} & \best{27\,\%} & 0,20 & \best{0,35} & 0,26 & 0,21 & \best{20\,\%} & \best{69\,\%}\\
+LSTM, meilleur F1 (val.) & 0,43 & 0,58 & 0,49 & 0,52 & 23\,\% & 41\,\% & 0,25 & 0,24 & 0,25 & 0,17 & 14\,\% & 77\,\%\\
+Classifieur XGBoost, $p>0{,}5$ & 0,50 & 0,51 & 0,51 & 0,50 & 21\,\% & 46\,\% & 0,27 & 0,19 & 0,22 & 0,20 & 9\,\% & 83\,\%\\
+Classifieur XGBoost, coût min. & 0,41 & 0,60 & 0,49 & 0,50 & 33\,\% & 40\,\% & 0,21 & 0,31 & 0,25 & 0,20 & 19\,\% & 70\,\%\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{c10_alert_strategies.png}
+\caption{Précision, rappel et rappel sur les débuts de pic selon la stratégie.}\label{fig:alert}
+\end{figure}
+
+\textbf{Seuil saisonnier (point 43).} Sur B, le seuil de 2,9 kW est fixé sur une validation hivernale ; le test n'en dépasse que 1,7\,\% (contre 5,0\,\% sur la validation). Un seuil par mois, défini comme le P95 de l'entraînement pour chaque mois civil, ramène la part de dépassements du test à 3,3\,\%, plus proche de la cible de 5\,\%, mais il ne ramène pas non plus la validation à 5\,\% (2,6\,\%) : un seuil unique, même mensuel, décrit mal une saisonnalité de quatre ans. Avec ce seuil mensuel, XGBoost réglé pour le meilleur F1 atteint un rappel de 0,49, une précision de 0,27 et un rappel sur les débuts de pic de 0,29, contre un rappel de 0,03 pour la règle simple. Pour un déploiement, le seuil doit être recalculé régulièrement (par mois ou par saison) ou fixé sur une base opérationnelle, comme la puissance souscrite, plutôt que sur un percentile.
+
+\subsection{Intervalles de prédiction}
+Le Tableau~\ref{tab:int} compare cinq méthodes d'incertitude à un niveau de 90\,\%, calibrées sur la validation : régression quantile XGBoost (5\,\% et 95\,\%), conforme séparé \citep{vovk2005}, conforme par heure de la journée, régression quantile conforme (CQR, \citealp{romano2019}) et ensemble de 5 graines (moyenne $\pm$ 1,645 écart-type). \textbf{Les méthodes conformes atteignent la couverture visée} (0,90 sur A et B) alors que la régression quantile est un peu sous-confiante (0,88 sur A, 0,86 sur B). L'ensemble de graines est très mal calibré (couverture de 0,16 à 0,48) : les graines donnent des prévisions très proches, et leur dispersion ne mesure pas l'incertitude réelle, qui vient du bruit de la consommation. Mais la couverture moyenne cache un problème : \emph{pendant les pics}, la couverture n'est que de 0,42 à 0,53 sur A et de 0,29 à 0,48 sur B. Les intervalles sont calibrés en moyenne, pas dans les épisodes de forte variabilité, ce qui est justement le moment où l'on en aurait besoin. Le CQR a le meilleur score d'intervalle sur A et B avec une couverture de 0,90 ; le service d'inférence utilise le conforme par heure, plus simple à calibrer (couverture de 0,92 sur A et 0,90 sur B).
+
+\begin{table}[t]
+\caption{Intervalles à 90\,\% (test). Couv. : couverture globale ; Pics : couverture pendant les pics ; Larg. : largeur moyenne ; Score : score d'intervalle de Winkler (plus bas = mieux).}\label{tab:int}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+\textbf{Méthode} & Couv. & Pics & Larg. & Score\\
+\midrule
+\multicolumn{5}{l}{\textit{A (Wh)}}\\
+Conforme séparé & 0,90 & 0,42 & 84 & 220\\
+Conforme par heure & 0,92 & 0,53 & 102 & 201\\
+Régression quantile & 0,88 & 0,50 & 96 & 193\\
+CQR & 0,90 & 0,51 & 100 & \best{192}\\
+Ensemble (XGBoost) & 0,18 & 0,05 & 10 & 408\\
+\multicolumn{5}{l}{\textit{B (kW)}}\\
+Conforme séparé & 0,90 & 0,40 & 1,28 & 1,84\\
+Conforme par heure & 0,90 & 0,48 & 1,28 & 1,82\\
+Régression quantile & 0,86 & 0,29 & 1,18 & 1,74\\
+CQR & 0,90 & 0,31 & 1,26 & \best{1,72}\\
+Ensemble (XGBoost) & 0,16 & 0,02 & 0,13 & 4,86\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Robustesse}
+Le Tableau~\ref{tab:rob} perturbe les entrées du test, sans réentraîner : bruit gaussien, valeurs manquantes reportées, capteurs en panne (remplacés par la moyenne d'entraînement) et changement d'habitudes (consommation $\times0{,}8$ ou $\times1{,}2$). La dégradation moyenne de la MAE est de 4,2\,\% pour le LSTM et de 9,9\,\% pour XGBoost. Les pannes de capteurs ne dégradent pas A (variation de $-5$ à 0\,\% pour XGBoost : retirer les capteurs d'ambiance l'améliore même) car ses variables exogènes apportent peu, mais ruinent B quand les sous-compteurs tombent en panne (XGBoost $+61$\,\%, LSTM $+21$\,\%). Un bruit de 10\,\% sur les mesures de B augmente la MAE de XGBoost de 29\,\% mais celle du LSTM de 2\,\% seulement : XGBoost est très sensible à ce bruit, probablement parce qu'il s'appuie sur des seuils précis sur les sous-compteurs, alors que le LSTM est plus lisse (explication non vérifiée). Les valeurs manquantes (30\,\%) coûtent 11 à 15\,\% pour XGBoost et 8 à 12\,\% pour le LSTM. Le changement d'habitudes ($-20$\,\%) coûte 3 à 9\,\%. \textbf{XGBoost est donc le plus précis mais le moins robuste} ; ce résultat justifie une surveillance des capteurs en production.
+
+\begin{table}[t]
+\caption{Hausse relative de la MAE sous perturbation (test, sans réentraînement).}\label{tab:rob}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{A}} & \multicolumn{2}{c}{\textbf{B}}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+\textbf{Perturbation} & LSTM & XGB. & LSTM & XGB.\\
+\midrule
+Bruit sur tout, $\sigma=0{,}1$ & +2,0\,\% & +0,8\,\% & +2,3\,\% & +28,9\,\%\\
+Bruit exogènes, $\sigma=0{,}3$ & +0,3\,\% & $-0{,}1$\,\% & +5,2\,\% & +29,6\,\%\\
+Manquants 10\,\% / 30\,\% & +1,1 / 8,3 & +1,9 / 11,4 & +4,5 / 11,8 & +4,7 / 15,1\\
+Capteurs d'ambiance / sous-compt. & $-0{,}2$\,\% & $-5{,}3$\,\% & +21,3\,\% & +60,8\,\%\\
+Consommation $\times0{,}8$ & +8,1\,\% & +2,9\,\% & +9,2\,\% & +7,5\,\%\\
+Consommation $\times1{,}2$ & +1,9\,\% & +2,2\,\% & +1,0\,\% & +3,1\,\%\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Autres bâtiments}\label{sec:bat}
+Six clients du jeu \emph{ElectricityLoadDiagrams} \citep{uciC} (Portugal, 2012--2014, ramenés à 1 h, tirés au hasard) sont traités avec le même pipeline et les configurations de B, sans réglage. XGBoost est premier sur 4 clients sur 6, avec le meilleur gain moyen (39,6\,\% contre 36,2\,\% pour Random Forest, 34,2\,\% pour Ridge, 33,0\,\% pour l'attention et 31,6\,\% pour le LSTM) et un rang moyen de 1,3. Le LSTM n'est premier que sur un client, et la persistance journalière ne bat la persistance que sur 3 clients. La généralisation au-delà des deux maisons est donc acquise pour XGBoost, avec des gains très variables d'un client à l'autre (de 12\,\% à 60\,\%). Ces six clients ne sont pas des foyers identifiés (leur nature n'est pas documentée précisément) : l'enseignement est que le classement de B est robuste, non que les modèles sont optimaux pour d'autres usages.
+
+\subsection{Prototype Spring Boot--FastAPI}\label{sec:deploy}
+\textbf{Architecture des microservices (point 50).} Quatre services sont prévus (Fig.~\ref{fig:micro}) : un service d'\emph{importation} des données (lecture des compteurs, imputation causale, calcul des variables), un service de \emph{prévision} (\var{ai-inference}, FastAPI, qui charge les modèles et renvoie les prévisions), un service de \emph{gestion des alertes} (Spring Boot : compare la prévision au seuil du bâtiment et notifie) et un service d'\emph{historique} (stockage des prévisions et des mesures réelles, base pour la surveillance de dérive). Une passerelle Spring Boot expose \var{POST /api/forecast} et transmet à FastAPI. Seuls la passerelle et le service de prévision sont implémentés dans ce prototype.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=3.5pt]},
+  svc/.style={draw,rounded corners=1.5pt,fill=#1,minimum height=7mm,text width=2.3cm,align=center,inner sep=2pt},svc/.default=band]
+\node[svc] (imp) {Importation\\des données};
+\node[svc=blue!10,right=5mm of imp] (inf) {Prévision\\\var{ai-inference} (FastAPI)};
+\node[svc=orange!20,below=5mm of inf] (alr) {Alertes\\(Spring Boot)};
+\node[svc,left=5mm of alr] (his) {Historique\\et dérive};
+\node[svc=green!12,above=5mm of inf] (gw) {Passerelle\\Spring Boot};
+\draw[->] (imp)--(inf); \draw[->] (gw)--(inf); \draw[->] (inf)--(alr); \draw[->] (inf)--(his); \draw[->] (alr)--(his);
+\end{tikzpicture}
+\caption{Microservices prévus. Prototype : passerelle et prévision.}\label{fig:micro}
+\end{figure}
+
+\textbf{Réponse du service (point 51).} Le service renvoie : identifiant du bâtiment, version du modèle, date d'émission, date de la prévision, horizon en minutes, consommation estimée, unité, intervalle à 90\,\% (conforme), seuil d'alerte, indicateur d'alerte et latence. Exemple réel (B, XGBoost) : prévision de 1,36 kW pour le 30 juin 2010 à 20 h, intervalle $[0{,}63\,;\,2{,}42]$, seuil de 2,90 kW, pas d'alerte, 3,4 ms, version \var{B-xgboost-57b7061f87} (empreinte du fichier du modèle).
+
+\textbf{Latence et débit (point 49).} Le test envoie des requêtes réelles de la période de test à un seul processus FastAPI (un \emph{worker}) à trois niveaux de concurrence, directement et à travers la passerelle (Tableau~\ref{tab:load}, Fig.~\ref{fig:load}). Aucune erreur n'est observée sur 12\,000 requêtes. XGBoost répond en 4 à 6 ms avec une requête à la fois (160 à 250 requêtes par seconde), contre 23 ms (B) à 98 ms (A) pour le LSTM ; une valeur isolée de 131 ms pour le LSTM avec attention de B, non reproduite à travers la passerelle (26 ms), est probablement due à la charge de la machine. \textbf{Sous charge, les LSTM saturent} : le débit est plafonné par le calcul (6 à 27 requêtes par seconde selon le modèle) et, sur A, la latence médiane monte à 1,3 s à 8 clients simultanés et à 5,5 s à 32. XGBoost tient 150 à 250 requêtes par seconde mais sa latence monte à 145--181 ms à 32 clients simultanés. La passerelle Spring Boot ajoute de 0,4 ms (B) à 27 ms (A, XGBoost) à la latence médiane et divise par 4 à 5 le débit de XGBoost sur A (29 à 42 contre 150 à 162 requêtes par seconde), un surcoût que nous n'avons pas diagnostiqué (connexions, sérialisation) ; un test de la passerelle sur le LSTM de A a aussi donné une latence isolée de 531 ms, due à l'échauffement. La parité est exacte : sur 100 requêtes, la prévision du service est identique à celle du modèle hors ligne (écart maximal de 0). Une première version affichait un écart de 0,13 kW : il venait de la normalisation du service en simple précision (arrondi des moyennes) qui faisait basculer certains arbres. Il est corrigé.
+
+\begin{table}[t]
+\caption{Latence médiane (ms) et débit (requêtes par seconde) du service FastAPI direct, pour 1 / 8 / 32 clients simultanés.}\label{tab:load}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llccc@{}}
+\toprule
+ & \textbf{Modèle} & \textbf{Latence} & \textbf{Débit}\\
+\midrule
+A & XGBoost & 6 / 52 / 181 & 162 / 150 / 162\\
+A & LSTM & 98 / 1\,333 / 5\,479 & 10 / 6 / 6\\
+B & XGBoost & 4 / 36 / 145 & 250 / 219 / 216\\
+B & LSTM & 23 / 295 / 3\,500 & 43 / 27 / 10\\
+B & LSTM + att. & 131 / 1\,186 / 4\,943 & 8 / 7 / 7\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{c11_load_test.png}
+\caption{Latence et débit selon la concurrence.}\label{fig:load}
+\end{figure}
+
+\textbf{Surveillance de la dérive (point 52).} Nous avons mesuré l'indice de stabilité de population (PSI) entre l'entraînement et le test : il est très élevé pour les températures de A (supérieur à 8, effet de la saison) et pour la saison de B (0,97), plus modéré pour le niveau de consommation de B (0,22). Cela justifie un suivi automatique, que nous spécifions pour l'étape 2 sans l'avoir encore implémenté : (i) PSI hebdomadaire des variables d'entrée sur une fenêtre glissante, avec alerte si PSI $>0{,}25$ ; (ii) MAE glissante sur 7 jours comparée à celle de la persistance, avec alerte si le rapport dépasse un seuil ; (iii) couverture glissante des intervalles à 90\,\% ; (iv) réentraînement déclenché quand deux de ces indicateurs dépassent leur seuil.
+
+\textbf{Reproductibilité (point 53).} Le pipeline s'exécute de bout en bout depuis les données brutes (deux notebooks et douze scripts, graines 42, 7, 123, 2024 et 31337, fichiers de configuration dans les métadonnées des modèles, versions des bibliothèques enregistrées dans \var{environment\_versions.json}). Nous avons ré-exécuté le notebook principal puis tous les scripts, après reconstruction du dossier et re-téléchargement des données. Nous n'avons pas recréé un environnement Python vierge : les versions sont documentées, mais pas testées sur une autre machine.
+
+\section{Discussions}
+\textbf{Précision et stabilité.} Sur B, XGBoost est le modèle le plus précis, de façon statistiquement significative et stable sur quatre blocs temporels et cinq graines. Sur A, son avantage est faible : il est équivalent à Random Forest et à Ridge, et LightGBM le dépasse légèrement (23,8 contre 24,6 Wh). Plusieurs raisons peuvent l'expliquer : à un pas d'horizon, le signal le plus utile est la dernière valeur, que tous les modèles reçoivent ; le volume reste modeste pour un réseau récurrent (14\,000 à 24\,000 fenêtres) ; et l'entrée aplatie fournit des résumés explicites de la fenêtre. Cela rejoint l'avantage souvent observé des arbres sur des données tabulaires \citep{grinsztajn2022}. L'ablation confirme que, sur A, la consommation passée suffit (23,3 Wh avec elle seule). Ces explications restent des hypothèses.
+
+\textbf{Attention.} Elle n'apporte aucun gain démontré. Les écarts observés avec une graine s'inversent avec cinq graines, un LSTM de taille égale fait aussi bien, et deux autres formes d'attention font moins bien. Les poids restent proches de l'uniforme et ne se concentrent pas sur les pics.
+
+\textbf{Prévision globale et détection des pics.} Le meilleur modèle de régression n'est pas le meilleur modèle d'alerte. Avec la règle simple, la persistance a le meilleur F1 mais n'anticipe jamais ; XGBoost a la meilleure précision mais manque 60 à 90\,\% des dépassements. Avec un seuil de décision réglé sur la validation, XGBoost devient le meilleur détecteur, sans classifieur spécialisé, et c'est le coût asymétrique qui permet d'anticiper le plus de pics (41\,\% sur A), au prix de nombreuses fausses alertes. Aucune méthode n'anticipe la majorité des pics, et l'étude du 27 mai explique pourquoi : les variables disponibles ne les annoncent pas.
+
+\textbf{Limites.} (i) Le test de A avait été consulté une fois avant l'ajout de XGBoost : le classement de A n'est confirmé qu'en tendance (section~\ref{sec:stat}). (ii) A n'a que 4,5 mois et B ne couvre pas deux hivers dans le test. (iii) Les réseaux profonds supplémentaires n'ont qu'une configuration et 3 graines. (iv) Les intervalles ne couvrent pas les pics. (v) Les six bâtiments supplémentaires ne sont pas des foyers connus et n'ont que la consommation passée et le calendrier comme variables. (vi) Les microservices d'importation, d'alertes et d'historique et la surveillance de dérive sont spécifiés, non implémentés. (vii) Le prototype est testé sur une seule machine CPU, avec un seul \emph{worker}.
+
+\section{Conclusions}
+Treize modèles ont été comparés avec un protocole identique sur deux jeux de données de l'énoncé, puis testés sur six bâtiments supplémentaires. Plutôt qu'un modèle unique, la comparaison désigne un modèle selon l'objectif (Tableau~\ref{tab:concl}).
+
+\begin{table}[t]
+\caption{Synthèse comparative.}\label{tab:concl}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\toprule
+\textbf{Critère} & \textbf{Meilleur modèle}\\
+\midrule
+Plus précis & B : XGBoost (significatif). A : LightGBM, XGBoost, Random Forest et Ridge à égalité statistique\\
+Plus rapide & Ridge (0,06 ms), puis XGBoost (0,26 ms, entraînement $<3$ s)\\
+Plus robuste & LSTM (dégradation de 4\,\% contre 10\,\% pour XGBoost) ; XGBoost le plus sensible aux capteurs en panne\\
+Alertes & XGBoost en régression avec seuil réglé sur la validation (F1 de 0,51 sur A, rappel sur débuts de pic de 0,30) ; coût asymétrique pour anticiper davantage\\
+Pics & Perte quantile (rappel de 0,75) mais prévision globale détériorée : à utiliser comme détecteur séparé\\
+Incertitude & Conforme par heure ou CQR\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Nous retenons XGBoost} comme modèle principal du service, car il est premier sur B et sur 4 bâtiments supplémentaires sur 6, équivalent aux meilleurs sur A, et le plus économique (0,26 ms et 0,4--7,5 Mo). Le LightGBM, légèrement meilleur sur A, peut le remplacer sans changer l'architecture. Les deux LSTM sont conservés dans le service de comparaison exigé par l'énoncé, sans bénéfice de précision démontré pour l'attention. Pour l'étape 2, le service \var{ai-inference} utilisera : XGBoost avec les intervalles conformes, une alerte fondée sur un seuil de décision réglé sur la validation, un seuil recalculé par saison, et la surveillance de dérive spécifiée plus haut.
+
+\section*{Disponibilité du code et des données}
+{\small Les deux notebooks (\var{EnergyTwin\_Etape1\_model\_comparison.ipynb}, \var{EnergyTwin\_Etape1\_complements.ipynb}), le module \var{energytwin\_core.py}, les douze scripts d'expériences, le prototype (\var{inference\_service}, \var{gateway}), les figures, les tableaux et les modèles sont fournis avec ce rapport. Les données sont publiques (UCI Machine Learning Repository).\par}
+
+\appendix
+\section*{Annexe : correspondance avec les 55 remarques}\label{sec:annexe}
+{\footnotesize
+\noindent\textbf{1--2} Datasets, deux cibles : \S2.1. \textbf{3} EDA : \S2.2. \textbf{4} Partitions : \S3.3, Tab.~\ref{tab:split}. \textbf{5--6} Imputation, fuite : \S2.3. \textbf{7} Validation glissante : \S3.2. \textbf{8} Saisonnalité de B : \S3.4. \textbf{9} Fenêtres : \S2.5.2. \textbf{10} Horizons : \S3.12. \textbf{11} Architectures : \S2.4.2, Tab.~\ref{tab:archi}. \textbf{12, 16} Variantes d'attention, ablation à paramètres égaux : \S3.8. \textbf{13} Poids d'attention : \S3.8. \textbf{14, 15} Attention sur A et B : \S3.8. \textbf{17, 18} Autres modèles : \S3.9. \textbf{19, 20, 21} Recherche élargie, courbes, surapprentissage : \S3.10 et \S3.6. \textbf{22, 23} Graines, intervalles, tests : \S3.2. \textbf{24, 25} Évaluation indépendante, choix de XGBoost : \S3.2, \S4. \textbf{26} Validation contre test : \S3.3. \textbf{27, 28, 29} Ablation, SHAP, disponibilité des variables : \S3.11, \S2.3. \textbf{30, 31} Heures de pointe, pires erreurs : \S3.7. \textbf{32, 33} Pics, fonctions de perte : \S3.13. \textbf{34} Régimes : \S3.7. \textbf{35} Exemple du 27 mai : \S3.7.3. \textbf{36--43} Alertes : \S3.14. \textbf{44, 45} Intervalles : \S3.15. \textbf{46} Robustesse : \S3.16. \textbf{47} Bâtiments : \S3.17. \textbf{48} Coûts : \S3.5, Tab.~\ref{tab:time}. \textbf{49} Charge Spring Boot--FastAPI : \S3.18. \textbf{50, 51, 52} Microservices, réponse, dérive : \S3.18. \textbf{53} Reproductibilité : \S3.18. \textbf{54, 55} Discussion et conclusion comparative : \S4 et \S5.\par}

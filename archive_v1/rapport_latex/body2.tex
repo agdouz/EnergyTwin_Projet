@@ -1,0 +1,266 @@
+
+\section{Résultats}
+\subsection{Comparaison globale}
+Le Tableau~\ref{tab:results} donne les performances de la configuration retenue sur validation (graine 42, évaluation unique sur le test) et la Fig.~\ref{fig:cross} les gains. \textbf{XGBoost est premier en MAE, RMSE et R$^2$ sur le test pour les deux jeux.} Son gain moyen par rapport à la persistance est de 16,9\,\%, contre 14,3\,\% pour Random Forest, 13,1\,\% pour le LSTM, 10,9\,\% pour le LSTM avec attention et 9,3\,\% pour Ridge. Il n'est pourtant pas premier partout : sur la validation de A, Random Forest a la meilleure MAE (23,49 contre 23,66 Wh), et XGBoost n'est retenu que par la règle du gain moyen sur les deux jeux. Sur A, tous les écarts sont faibles (de 24,1 à 26,5 Wh) ; sur B, ils sont plus nets (de 0,296 à 0,389 kW).
+
+\begin{table*}[t]
+\caption{Performances de la configuration retenue (graine 42). Val. : MAE de validation. Les autres colonnes portent sur le test. En gras : meilleure valeur de chaque colonne.}\label{tab:results}\footnotesize
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccccccc@{}}
+\toprule
+ & \multicolumn{5}{c}{\textbf{A -- Appliances (Wh)}} & \multicolumn{5}{c}{\textbf{B -- Household (kW)}}\\
+\cmidrule(lr){2-6}\cmidrule(l){7-11}
+\textbf{Modèle} & Val. & MAE & RMSE & R$^2$ & Gain MAE & Val. & MAE & RMSE & R$^2$ & Gain MAE\\
+\midrule
+Persistance & 26,15 & 26,75 & 66,85 & 0,459 & 0\,\% & 0,463 & 0,389 & 0,588 & 0,319 & 0\,\%\\
+Ridge & 24,66 & 25,07 & 60,92 & 0,551 & 6,3\,\% & 0,406 & 0,341 & 0,494 & 0,518 & 12,4\,\%\\
+Random Forest & \best{23,49} & 25,13 & 59,88 & 0,566 & 6,1\,\% & 0,346 & 0,301 & 0,449 & 0,603 & 22,6\,\%\\
+\rowcolor{winner}XGBoost & 23,66 & \best{24,07} & \best{59,55} & \best{0,571} & \best{10,0\,\%} & \best{0,339} & \best{0,296} & \best{0,442} & \best{0,615} & \best{23,9\,\%}\\
+LSTM & 23,94 & 25,63 & 61,25 & 0,546 & 4,2\,\% & 0,352 & 0,303 & 0,458 & 0,587 & 22,1\,\%\\
+LSTM + attention & 24,73 & 26,51 & 60,20 & 0,561 & 0,9\,\% & 0,352 & 0,307 & 0,456 & 0,590 & 21,0\,\%\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.93\textwidth]{13_cross_dataset.png}
+\caption{Gain par rapport à la persistance (MAE et RMSE) et R$^2$ sur le test.}\label{fig:cross}
+\end{figure*}
+
+\subsection{Validité statistique : graines, validation glissante, tests}\label{sec:stat}
+Un résultat obtenu avec une seule graine peut dépendre du hasard. Le Tableau~\ref{tab:stat} reprend les modèles avec cinq graines (moyenne, avec l'intervalle de confiance à 95\,\% par bootstrap par blocs sur le test principal) et le classement sur les cinq blocs de la validation glissante (quatre blocs et le découpage principal). L'écart-type moyen entre graines de la MAE est de 0,24 Wh (XGBoost), 0,12 (Random Forest), 0,65 (LSTM avec attention) et 1,21 (LSTM) sur A, et de 0,001 à 0,003 kW sur B : \emph{les LSTM de A sont très instables}. La MAE de XGBoost avec 5 graines (24,58 Wh sur A) est supérieure de 0,5 Wh à celle de la graine 42 retenue au départ (24,07) : la valeur du Tableau~\ref{tab:results} est légèrement optimiste.
+
+Les intervalles de confiance de A se recouvrent tous (par exemple 19,7--29,0 Wh pour XGBoost contre 19,7--29,8 pour Ridge), car ils reflètent surtout la variabilité des pics : ils ne permettent donc pas de conclure, et ce sont les tests \emph{appariés} (mêmes instants, erreurs comparées) qui tranchent. Test de Diebold--Mariano par bloc, avec correction de Holm : XGBoost est significativement meilleur que le LSTM et que la persistance sur tous les blocs de A, et que le LSTM avec attention sur 4 blocs sur 5 ; face à Random Forest et à Ridge, la différence \emph{n'est pas significative} sur A (par exemple $p=0{,}06$ et $0{,}61$ sur le découpage principal). Au total, 72\,\% des comparaisons sont significatives en faveur de XGBoost sur A et 84\,\% sur B. Un test de Wilcoxon sur les 17 à 25 exécutions appariées donne XGBoost meilleur que Random Forest ($p=0{,}001$ sur A, $p<10^{-4}$ sur B), que le LSTM et que le LSTM avec attention ($p<10^{-4}$). \textbf{Sur B, la supériorité de XGBoost est donc établie ; sur A, il est statistiquement équivalent à Random Forest et à Ridge}, et meilleur seulement que les réseaux. Enfin, le LSTM avec attention n'est pas distinguable du LSTM ($p=0{,}96$ sur A, $p=0{,}40$ sur B).
+
+\begin{table*}[t]
+\caption{Cinq graines et validation glissante. MAE moyenne sur 5 graines (test principal) avec intervalle de confiance à 95\,\%. Gain : moyenne sur les 5 blocs de la validation glissante. Rang moyen et victoires (nombre de blocs gagnés sur 5).}\label{tab:stat}\footnotesize
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{\textbf{A (Wh)}} & \multicolumn{4}{c}{\textbf{B (kW)}}\\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+\textbf{Modèle} & MAE [IC 95\,\%] & Gain & Rang & Vict. & MAE [IC 95\,\%] & Gain & Rang & Vict.\\
+\midrule
+Persistance & 26,75 [20,8 ; 32,1] & 0\,\% & 5,2 & 0 & 0,389 [0,370 ; 0,406] & 0\,\% & 6,0 & 0\\
+Ridge & 25,07 [19,7 ; 29,8] & 6,1\,\% & 2,6 & 0 & 0,341 [0,325 ; 0,354] & 12,3\,\% & 5,0 & 0\\
+Random Forest & 25,20 [19,9 ; 29,7] & 7,1\,\% & 2,2 & 1 & 0,301 [0,286 ; 0,315] & 22,9\,\% & 2,4 & 0\\
+\rowcolor{winner}XGBoost & 24,58 [19,7 ; 29,0] & 9,1\,\% & 1,2 & 4 & 0,296 [0,281 ; 0,310] & 24,1\,\% & 1,0 & 5\\
+LSTM & 26,93 [21,6 ; 31,8] & $-0{,}3$\,\% & 5,0 & 0 & 0,308 [0,294 ; 0,321] & 21,4\,\% & 3,2 & 0\\
+LSTM + attention & 25,87 [20,5 ; 30,9] & $-0{,}6$\,\% & 4,8 & 0 & 0,309 [0,295 ; 0,322] & 21,2\,\% & 3,4 & 0\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+Sur les blocs de la validation glissante, le classement de B est identique (XGBoost premier sur les 5 blocs, rang moyen 1,0). Sur A, XGBoost gagne 4 blocs sur 5 (Random Forest le cinquième), et les deux LSTM ne font pas mieux que la persistance en moyenne (gain $\approx 0$). La Fig.~\ref{fig:wf} montre la stabilité de ces gains.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{c01_walkforward_skill.png}
+\caption{Gain par rapport à la persistance sur les blocs de la validation glissante.}\label{fig:wf}
+\end{figure}
+
+\textbf{Indépendance de l'évaluation finale.} Le test de A avait déjà été consulté une fois, lors d'une première version où XGBoost n'était pas encore dans la comparaison. Nous ne pouvons pas rendre ce test indépendant, mais trois éléments limitent le risque : (i) le jeu B, jamais consulté avant le choix, donne le même classement ; (ii) les configurations sont figées et évaluées sur des blocs de la validation glissante et sur cinq graines ; (iii) les six bâtiments supplémentaires de la section~\ref{sec:bat}, jamais utilisés pour le réglage, confirment le résultat. Le classement de A ne doit donc être lu que comme confirmé en tendance.
+
+\subsection{Pourquoi le classement change entre validation et test}
+Sur A, Random Forest passe de la 1\textsuperscript{re} place sur la validation à la 3\textsuperscript{e} sur le test, Ridge de la 4\textsuperscript{e} à la 2\textsuperscript{e}, et le LSTM de la 3\textsuperscript{e} à la 4\textsuperscript{e}. Plusieurs indices expliquent ces changements, sans prouver une cause unique. Le test s'éloigne plus de l'entraînement que la validation (statistique de Kolmogorov--Smirnov de 0,154 contre 0,097 pour la cible, Tableau~\ref{tab:split}), et les températures de A ont un indice de stabilité de population (PSI) supérieur à 8 entre l'entraînement (janvier à avril) et le test (mai) : un modèle qui s'appuie sur ces capteurs généralise moins bien. Cela se vérifie : retirer les capteurs des pièces \emph{améliore} la MAE de test de XGBoost de 5,8\,\% (section~\ref{sec:feat}). Ridge, qui n'exploite presque que les valeurs passées, y est moins sensible. Enfin, les écarts entre Ridge, Random Forest et XGBoost sur A sont de l'ordre de l'écart entre graines : ces permutations de rang ne sont pas statistiquement significatives.
+
+\begin{table}[t]
+\caption{Distribution de la cible par partition (KS : distance à l'entraînement).}\label{tab:split}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llccccc@{}}
+\toprule
+ & & Moy. & Méd. & P95 & $>$ seuil & KS\\
+\midrule
+A & Entr. & 98,8 & 60 & 340 & 6,7\,\% & --\\
+ & Val. & 93,4 & 60 & 290 & 4,8\,\% & 0,10\\
+ & Test & 96,9 & 60 & 281 & 4,6\,\% & 0,15\\
+B & Entr. & 1,09 & 0,77 & 2,95 & 5,3\,\% & --\\
+ & Val. & 1,25 & 1,13 & 2,90 & 5,0\,\% & 0,15\\
+ & Test & 0,96 & 0,70 & 2,34 & 1,7\,\% & 0,11\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Saisonnalité de B}
+La validation de B couvre l'hiver et le test le printemps, l'été et l'automne : la moyenne passe de 1,25 à 0,96 kW et la part de points au-dessus du seuil de 5,0\,\% à 1,7\,\% (Tableau~\ref{tab:split}). L'erreur absolue suit la saison (XGBoost : 0,368 kW l'hiver, 0,319 au printemps, 0,254 l'été, 0,320 l'automne), mais le gain relatif par rapport à la persistance reste stable (de 0,18 l'été à 0,30 l'automne), et le classement des modèles ne change pas d'une saison à l'autre. Le décalage de saison affecte surtout les \emph{alertes} (section~\ref{sec:alert}).
+
+\subsection{Temps de calcul et coût}
+Le Tableau~\ref{tab:time} donne l'entraînement et le coût d'une prévision individuelle (latence médiane, un échantillon, CPU). XGBoost s'entraîne en moins de 3 s, contre 27 à 53 s pour les LSTM, et prédit en 0,26 ms contre 18 à 93 ms. Random Forest est le plus lourd en mémoire (8 à 19 Mo) et son inférence est 150 fois plus lente que celle de XGBoost. Les temps d'entraînement, mesurés une fois, donnent surtout un ordre de grandeur.
+
+\begin{table}[t]
+\caption{Entraînement (s), taille du modèle sauvegardé (ko) et latence d'une prévision (ms, médiane).}\label{tab:time}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{A}} & \multicolumn{3}{c}{\textbf{B}}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+\textbf{Modèle} & Entr. & ko & ms & Entr. & ko & ms\\
+\midrule
+Ridge & 0,006 & 1 & 0,06 & 0,009 & 1 & 0,05\\
+Random F. & 21,4 & 8\,108 & 40,0 & 6,6 & 18\,915 & 40,2\\
+\rowcolor{winner}XGBoost & 0,56 & 409 & 0,26 & 2,2 & 7\,502 & 0,28\\
+LSTM & 44,7 & 343 & 89,9 & 26,9 & 113 & 18,2\\
+LSTM + att. & 53,2 & 431 & 93,1 & 53,1 & 153 & 20,8\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Courbes d'apprentissage et surapprentissage}
+La Fig.~\ref{fig:lcall} montre les courbes d'entraînement et de validation des 16 configurations de chaque modèle, et pas seulement de celle retenue. Sur B, la perte de validation du LSTM atteint son minimum à l'époque 9 (10 pour l'attention) puis remonte : la hausse après le minimum n'est que d'environ 2\,\% de la perte et l'arrêt anticipé restaure le meilleur point, mais c'est bien un début de surapprentissage, que ni le dropout (0 à 0,3) ni la taille de lot ne suppriment. Sur A, le minimum est atteint plus tôt (époque 5 à 6 en moyenne) et la remontée est un peu plus forte (6\,\%). Pour XGBoost, le meilleur nombre d'arbres est de 112 (A) à 243 (B), avec une remontée inférieure à 0,3\,\%. Sur A, la perte de validation des LSTM est inférieure à celle d'entraînement (rapport 0,87), ce qui s'explique en partie par le dropout, actif seulement à l'entraînement, et par un entraînement plus calme que la validation.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{06b_learning_curves_all.png}\\[2pt]
+\includegraphics[width=0.9\textwidth]{H06b_learning_curves_all.png}
+\caption{Courbes de perte (entraînement et validation) de toutes les configurations testées : jeu A (haut) et jeu B (bas).}\label{fig:lcall}
+\end{figure*}
+
+\subsection{Analyse des erreurs}
+\subsubsection{Heures de forte activité}
+L'erreur dépend fortement de l'heure (Fig.~\ref{fig:hour}). Pour XGBoost sur A, elle vaut 5 à 7 Wh entre minuit et 4 h et monte à 65 Wh à 17 h (55 Wh à 18 h) : c'est l'heure où les appareils démarrent le plus. Sur B, elle vaut 0,13 à 0,20 kW entre minuit et 6 h et monte à 0,45 kW à 20--21 h, au moment du pic du soir. À ces heures, la consommation varie à la fois plus fort et plus vite : c'est précisément le régime où le dernier pas est le moins informatif.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{10_error_by_hour.png}\\[3pt]
+\includegraphics[width=0.72\textwidth]{H10_error_by_hour.png}
+\caption{MAE du test par heure de la journée : jeu A (haut) et jeu B (bas). Barres : consommation moyenne.}\label{fig:hour}
+\end{figure*}
+
+\subsubsection{Régimes, pics et grosses erreurs}
+Le Tableau~\ref{tab:regime} et la Fig.~\ref{fig:regime} séparent quatre régimes : faible consommation (sous le quartile de la validation), normale, forte (au-dessus du seuil) et variations brusques. Sur A, l'erreur de XGBoost passe de 18,4 Wh en régime normal à 210 Wh pendant les pics. Aucun modèle n'est bon partout : XGBoost est premier en régime faible et normal, Random Forest sur les variations brusques de A, et sur les pics ce sont le LSTM avec attention (A) et la persistance (B) qui ont la plus faible erreur, parce que la persistance reproduit un pic dès qu'il a commencé.
+
+\begin{table}[t]
+\caption{MAE par régime sur le test. Pic : au-dessus du seuil (4,6\,\% de A, 1,7\,\% de B). Brusque : variation de plus de 100 Wh sur A (6,5\,\%) et de plus de 1 kW sur B (9,7\,\%).}\label{tab:regime}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{\textbf{A (Wh)}} & \multicolumn{4}{c}{\textbf{B (kW)}}\\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+\textbf{Modèle} & Fb. & Norm. & Pic & Br. & Fb. & Norm. & Pic & Br.\\
+\midrule
+Persist. & 8,7 & 22,1 & 203 & 230 & 0,17 & 0,47 & \best{1,32} & 1,40\\
+Ridge & 10,3 & 18,5 & 211 & 185 & 0,18 & 0,39 & 1,59 & 1,01\\
+Random F. & 8,0 & 19,8 & 207 & \best{169} & 0,15 & 0,35 & 1,37 & 0,87\\
+XGBoost & \best{7,0} & \best{18,4} & 210 & 171 & 0,14 & \best{0,34} & 1,37 & 0,83\\
+LSTM & 10,1 & 19,1 & 215 & 178 & \best{0,12} & 0,36 & 1,42 & 0,84\\
+LSTM + att. & 12,8 & 20,4 & \best{199} & 175 & 0,14 & 0,36 & 1,39 & \best{0,82}\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{11_error_by_regime.png}\\[3pt]
+\includegraphics[width=0.82\textwidth]{H11_error_by_regime.png}
+\caption{MAE par régime et distribution des résidus : jeu A (haut) et jeu B (bas).}\label{fig:regime}
+\end{figure*}
+
+Les vingt plus grosses erreurs (Fig.~\ref{fig:worst}) sont toutes des sous-estimations de montées brusques. Sur A, la pire est le 21 mai à 9 h 40 : la consommation passe de 390 à 790 Wh et Random Forest prédit 235 Wh. Sur B, la pire est le samedi 20 novembre à 18 h : 1,8 kW puis 5,6 kW, prévu 2,0 kW. Plusieurs grosses erreurs de B arrivent le week-end ou en soirée, et celles de A entre 9 h et 18 h. Pour A, la figure montre les prévisions de Random Forest, pour B celles de XGBoost.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{11b_worst_errors.png}\\[3pt]
+\includegraphics[width=0.82\textwidth]{H11b_worst_errors.png}
+\caption{Les vingt plus grosses erreurs : valeur précédente, valeur réelle et prévision : jeu A (haut) et jeu B (bas).}\label{fig:worst}
+\end{figure*}
+
+\subsubsection{L'exemple du 27 mai}
+Le 27 mai à 9 h 40, la consommation de A passe de 50 à 580 Wh en 10 minutes et XGBoost prédit 67 Wh. Peut-on anticiper un tel événement ? Sur A, 3,8\,\% des pas sont de telles montées brusques (745 cas). Le meilleur indicateur isolé est le niveau actuel de la consommation (AUC de 0,77 pour séparer les pas qui précèdent une montée des autres), puis l'heure (0,68) ; les capteurs des pièces sont à peine plus informatifs que le hasard (AUC de 0,34 à 0,66). La prévision de XGBoost sépare mal les montées (AUC de 0,59 sur A) : les variables disponibles ne permettent pas d'anticiper un démarrage d'appareil. Sur B, la prévision sépare mieux les montées (AUC de 0,81) mais aucun indicateur isolé n'est fort (au mieux 0,6, la chute de tension) : l'événement est plus prévisible, sans être annoncé par un signal net. Pour A, ce type d'événement ne peut donc pas être anticipé avec ces variables ; il peut seulement être détecté très vite après son début.
+
+\subsection{LSTM et attention : ablation}\label{sec:att}
+\textbf{Pourquoi l'attention dégrade A (point 14).} Avec la graine 42, le LSTM avec attention fait moins bien que le LSTM sur A (26,51 contre 25,63 Wh) ; la première version donnait de même 27,47 contre 26,47 Wh. Mais un écart entre deux graines n'est pas un effet de l'attention : avec 5 graines (Tableau~\ref{tab:abl}), le LSTM a une MAE de $26{,}93\pm1{,}71$ Wh et l'attention de $25{,}87\pm0{,}31$ Wh, soit l'inverse. Le LSTM est très instable d'une graine à l'autre, et c'est cette variance, bien plus que l'architecture, qui produit des classements opposés. De plus, l'avantage de l'attention disparaît quand on égalise le nombre de paramètres : un LSTM plus large de 32\,769 paramètres (au lieu de 26\,433) obtient $25{,}71\pm0{,}72$ Wh, comme l'attention (32\,705 paramètres). Le gain apparent vient donc de la capacité, pas du mécanisme. Un GRU, plus petit (20\,545), fait aussi bien ($25{,}12\pm1{,}05$).
+
+\textbf{Gain sur B (point 15).} Sur B, l'attention donne $0{,}3092\pm0{,}0025$ kW contre $0{,}3098\pm0{,}0024$ pour le LSTM : la différence de $-0{,}0012$ kW (IC 95\,\% de $-0{,}0024$ à $+0{,}0003$) n'est pas significative ($p=0{,}087$, $p=0{,}26$ après correction de Holm), et le LSTM de même taille ou le GRU font aussi bien. \textbf{Variantes (points 12 et 16).} L'attention multiplicative \citep{luong2015} ($28{,}2$ Wh sur A, $0{,}313$ kW sur B) et l'attention multi-têtes à 4 têtes ($29{,}4$ ; $0{,}315$) sont \emph{moins bonnes} que l'additive, avec plus de paramètres, et significativement moins bonnes que le LSTM sur B. La variante qui n'utilise que le contexte, sans le dernier état caché, s'effondre sur A (46,1 Wh) : le dernier état est indispensable, car il contient la dernière valeur, qui est l'information principale.
+
+\begin{table}[t]
+\caption{Ablation (5 graines, 3 pour les variantes hors noyau). MAE de test (moyenne $\pm$ écart-type), paramètres.}\label{tab:abl}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+\textbf{Variante} & \textbf{Par. A} & \textbf{MAE A} & \textbf{Par. B} & \textbf{MAE B}\\
+\midrule
+LSTM & 26\,433 & $26{,}93\pm1{,}71$ & 6\,849 & $0{,}310\pm0{,}002$\\
+LSTM (paramètres égaux) & 32\,769 & $25{,}71\pm0{,}72$ & 9\,033 & $0{,}310\pm0{,}002$\\
+GRU & 20\,545 & $25{,}12\pm1{,}05$ & 5\,505 & $0{,}309\pm0{,}002$\\
+Att. additive + dernier état & 32\,705 & $25{,}87\pm0{,}31$ & 8\,961 & $0{,}309\pm0{,}003$\\
+Att. additive, contexte seul & 30\,657 & $46{,}11\pm3{,}43$ & 7\,937 & $0{,}320\pm0{,}004$\\
+Att. multiplicative & 32\,577 & $28{,}18\pm1{,}53$ & 8\,897 & $0{,}313\pm0{,}003$\\
+Att. multi-têtes (4) & 45\,121 & $29{,}42\pm3{,}24$ & 12\,097 & $0{,}315\pm0{,}004$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Poids d'attention (point 13).} Pour les 5 graines, les poids sont presque uniformes sur A (entropie normalisée de 0,97, poids maximal de 1,9\,\% contre 1,4\,\% si uniforme) et un peu plus concentrés sur B (entropie de 0,66). La dernière heure reçoit 8,9\,\% du poids sur A (8,3\,\% si uniforme) et 14,8\,\% sur B. Le profil est très reproductible d'une graine à l'autre sur B (corrélation de 0,96) et moins sur A (0,80). Les poids ne sont pas plus élevés avant un pic (9,6\,\% contre 14,9\,\% hors pic sur B) et ne suivent pas les sauts de la cible (corrélation de rang de $-0{,}10$ et $0{,}05$). Ils décrivent le calcul interne du modèle et \emph{ne constituent pas une explication causale} \citep{jain2019}.
+
+\subsection{Autres architectures et boosting}\label{sec:autres}
+Le Tableau~\ref{tab:all} classe les treize modèles par gain moyen sur les deux jeux. Parmi les modèles supplémentaires, \textbf{LightGBM est le meilleur sur A} (MAE $23{,}81\pm0{,}20$ Wh, gain de 11,0\,\%), devant XGBoost (24,58) et CatBoost (24,63), et il est à égalité avec XGBoost sur B (0,296 kW pour les trois boostings). Les trois boostings donnent donc des résultats très proches, et \emph{la supériorité de XGBoost sur LightGBM et CatBoost n'est pas démontrée} : sur A, LightGBM le dépasse. Les réseaux profonds plus complexes ne font pas mieux : GRU (25,4 Wh) est le seul proche ; CNN-LSTM, Transformer et surtout N-BEATS (47,2 Wh) sont moins bons que la persistance sur A, et TCN n'est que 1\,\% meilleur. Sur B, les réseaux atteignent un gain de 11 à 21\,\% (la plupart autour de 20\,\%) contre 24\,\% pour les boostings. Avec des fenêtres de 12 h à 3 jours et 14\,000 à 24\,000 exemples, les modèles d'attention de grande taille ne trouvent pas assez de signal pour justifier leur coût.
+
+\begin{table}[t]
+\caption{Gain moyen (par rapport à la persistance) des treize modèles, avec leurs gains sur A et B.}\label{tab:all}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}
+\toprule
+\textbf{Modèle} & \textbf{A} & \textbf{B} & \textbf{Moyen}\\
+\midrule
+LightGBM & 11,0\,\% & 23,8\,\% & 17,4\,\%\\
+XGBoost & 8,1\,\% & 23,9\,\% & 16,0\,\%\\
+CatBoost & 7,9\,\% & 23,7\,\% & 15,8\,\%\\
+Random Forest & 5,8\,\% & 22,6\,\% & 14,2\,\%\\
+GRU & 5,1\,\% & 21,0\,\% & 13,1\,\%\\
+LSTM + attention & 3,3\,\% & 20,4\,\% & 11,8\,\%\\
+LSTM & $-0{,}7$\,\% & 20,7\,\% & 10,0\,\%\\
+TCN & 1,2\,\% & 18,8\,\% & 10,0\,\%\\
+Ridge & 6,3\,\% & 12,4\,\% & 9,3\,\%\\
+Transformer & $-9{,}5$\,\% & 20,7\,\% & 5,6\,\%\\
+CNN-LSTM & $-7{,}5$\,\% & 15,4\,\% & 3,9\,\%\\
+N-BEATS & $-76{,}3$\,\% & 10,8\,\% & $-32{,}7$\,\%\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Recherche d'hyperparamètres élargie}\label{sec:random}
+Pour vérifier que la grille de 16 configurations n'a pas limité les modèles, une recherche aléatoire a testé 30 configurations de XGBoost (profondeur, learning rate, min\_child\_weight, sous-échantillonnage, régularisations L1 et L2, fenêtre) et 10 (A) ou 6 (B) configurations de LSTM, puis 6 ou 4 avec attention (couches, unités, dropout, lot, learning rate, fenêtre). Le gain est faible : la MAE de validation de XGBoost passe de 23,66 à 23,25 Wh sur A et de 0,3394 à 0,3387 kW sur B ; celle du LSTM de A \emph{ne s'améliore pas} (24,61 contre 23,94 Wh) et celle de B non plus (0,354 contre 0,352 kW) ; celle de l'attention gagne 0,65 Wh sur A et se dégrade sur B. Évaluées une seule fois sur le test, les meilleures configurations donnent 23,70 Wh (XGBoost, A) et 0,298 kW (B), à comparer à 24,07 et 0,296 : la grille initiale était déjà proche de l'optimum. Les courbes de la recherche sont dans le jeu de résultats.
+
+\subsection{Rôle des variables, importance et fuites}\label{sec:feat}
+Le Tableau~\ref{tab:abl2} retire un groupe de variables de XGBoost (3 graines). Sur A, les variables autres que la consommation passée n'apportent rien : \emph{la consommation passée seule donne la meilleure MAE} (23,30 Wh contre 24,85 avec toutes les variables, soit $-6{,}3$\,\%), et retirer les capteurs des pièces l'améliore de 5,8\,\%. À l'inverse, sans consommation passée la MAE monte à 58,7 Wh ($+136$\,\%). Les calendaires n'ont aucun effet sur A. Sur B, tout compte : retirer le calendrier coûte 3,6\,\%, les sous-compteurs 5,8\,\% et la consommation passée 16,9\,\%, alors que la tension et la puissance réactive n'ont aucun effet.
+
+L'importance de SHAP \citep{lundberg2017} va dans le même sens : sur A comme sur B, les colonnes les plus importantes sont la dernière valeur de la cible (\var{y\_lag1}, \var{y\_log@t}) et l'heure (\var{hour\_cos}) ; viennent ensuite les températures de la buanderie et de la pièce de repassage (A) ou le sous-compteur 3 et la saison (B). Les explications restent associatives : un capteur important n'est pas pour autant une cause.
+
+\begin{table}[t]
+\caption{Ablation de XGBoost (test, 3 graines) : MAE et variation par rapport à toutes les variables.}\label{tab:abl2}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}p{3.3cm}cc@{}}
+\toprule
+\textbf{Variante} & \textbf{MAE} & \textbf{Variation}\\
+\midrule
+\multicolumn{3}{l}{\textit{A (Wh)}}\\
+Passé seul & 23,30 & $-6{,}3$\,\%\\
+Sans capteurs des pièces & 23,41 & $-5{,}8$\,\%\\
+Sans météo & 24,21 & $-2{,}6$\,\%\\
+Sans calendrier & 24,83 & 0\,\%\\
+Toutes les variables & 24,85 & 0\,\%\\
+Sans consommation passée & 58,65 & $+136$\,\%\\
+\multicolumn{3}{l}{\textit{B (kW)}}\\
+Toutes les variables & 0,2958 & 0\,\%\\
+Sans tension / réactive & 0,2964 & $+0{,}2$\,\%\\
+Sans calendrier & 0,3065 & $+3{,}6$\,\%\\
+Sans sous-compteurs & 0,3128 & $+5{,}8$\,\%\\
+Passé seul & 0,3275 & $+10{,}7$\,\%\\
+Sans consommation passée & 0,3458 & $+16{,}9$\,\%\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Horizons de prévision}
+Le Tableau~\ref{tab:hor} entraîne un modèle par horizon (10, 30 et 60 min sur A ; 1, 3, 6 et 24 h sur B). La MAE augmente avec l'horizon, mais moins vite que celle de la persistance : à 6 pas, la persistance est de 46,3 Wh (A) et 0,770 kW (B), alors que XGBoost reste à 36,6 Wh et 0,407 kW. XGBoost est le meilleur modèle à tous les horizons, et à 24 h il reste meilleur que la persistance journalière (0,414 contre 0,513 kW). Le gain de XGBoost par rapport à la persistance passe de 7\,\% à 21\,\% sur A (de 10 à 60 min) et de 24\,\% à 47\,\% sur B (de 1 à 6 h). En valeur absolue, l'erreur de B augmente de 40\,\% entre 1 h et 24 h (0,296 à 0,414 kW) : les modèles restent utiles à 24 h, mais avec une précision nettement moindre, adaptée à une planification approximative plutôt qu'à des alertes précises.
+
+\begin{table}[t]
+\caption{MAE de test selon l'horizon (en pas : A 1, 3, 6 ; B 1, 3, 6, 24).}\label{tab:hor}\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{A (Wh)}} & \multicolumn{4}{c}{\textbf{B (kW)}}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-8}
+\textbf{Modèle} & 1 & 3 & 6 & 1 & 3 & 6 & 24\\
+\midrule
+Persist. & 26,7 & 40,7 & 46,3 & 0,39 & 0,64 & 0,77 & 0,51\\
+Jour préc. & 52,5 & 52,5 & 52,5 & 0,51 & 0,51 & 0,51 & 0,51\\
+Ridge & 25,1 & 34,3 & 38,1 & 0,34 & 0,43 & 0,44 & 0,44\\
+XGBoost & \best{24,9} & \best{32,2} & \best{36,6} & \best{0,30} & \best{0,39} & \best{0,41} & \best{0,41}\\
+LSTM & 25,6 & 37,9 & 37,9 & 0,30 & 0,41 & 0,42 & 0,42\\
+LSTM + att. & 26,1 & 39,8 & 42,0 & 0,31 & 0,41 & 0,43 & 0,42\\
+\bottomrule
+\end{tabular*}
+\end{table}

@@ -1,0 +1,16 @@
+feature,group,SHAP
+y_lag1,target lags,0.37237528
+y_log@t,last value of the target,0.32494363
+hour_sin@t,calendar,0.13399376
+doy_cos@t,calendar,0.12150387
+Sub_metering_3@t,sub-meters,-0.11658956
+hour_cos@t,calendar,0.10756549
+dow_sin@t,calendar,0.063774794
+Voltage@t,voltage / reactive power,0.04332582
+y_lag24,target lags,0.037500676
+y_lag7,target lags,-0.031434406
+Global_reactive_power@t,voltage / reactive power,-0.017958347
+y_lag11,target lags,0.017419595
+y_lag14,target lags,0.016466156
+doy_sin@t,calendar,-0.01611788
+y_lag13,target lags,0.015758915

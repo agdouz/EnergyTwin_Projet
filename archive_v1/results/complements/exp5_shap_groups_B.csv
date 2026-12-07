@@ -1,0 +1,7 @@
+group,mean |SHAP| all,mean |SHAP| peaks,share all
+target lags,0.5201709,0.7101296,0.44755375
+calendar,0.24455535,0.29424945,0.21041481
+last value of the target,0.2203666,0.37746084,0.18960287
+sub-meters,0.120729074,0.1827797,0.103875
+voltage / reactive power,0.03036449,0.0524733,0.02612553
+window statistics,0.02606701,0.034709275,0.02242799
